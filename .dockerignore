@@ -11,3 +11,13 @@
 /storage/framework
 /storage/logs
 Dockerfile
+docs
+templet
+images
+image
+screenshots
+storage-public
+*.zip
+*.tar.gz
+*.exe
+Maxtree_Tool*
