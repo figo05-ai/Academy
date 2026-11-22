@@ -26,7 +26,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property-read \App\Models\AutocadLicense|null $autocadLicense
  * @property-read object{is_completed?: bool, status?: string}|null $pivot
  */
-#[Fillable(['name', 'email', 'password', 'is_admin', 'is_active', 'google_id'])]
+#[Fillable(['name', 'email', 'password', 'is_admin', 'is_active', 'google_id', 'official_english_name'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -71,5 +71,40 @@ class User extends Authenticatable
     public function autocadLicense(): HasOne
     {
         return $this->hasOne(AutocadLicense::class);
+    }
+
+    public function roundEnrollments(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(RoundEnrollment::class);
+    }
+
+    public function studentProjectSubmissions(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(StudentProjectSubmission::class);
+    }
+
+    public function certificateRequests(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(CertificateRequest::class);
+    }
+
+    public function certificates(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Certificate::class);
+    }
+
+    public function adminCourseAssignments(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(AdminCourseAssignment::class);
+    }
+
+    public function assignedCourses(): BelongsToMany
+    {
+        return $this->belongsToMany(Course::class, 'admin_course_assignments')->withTimestamps();
+    }
+
+    public function questionnaireSubmissions(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(QuestionnaireSubmission::class);
     }
 }

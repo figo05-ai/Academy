@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+class RoundEnrollment extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'round_id',
+        'user_id',
+        'invitation_link_id',
+        'enrollment_type',
+        'enrolled_by_admin_id',
+        'status',
+        'enrolled_at',
+        'cancelled_at',
+        'cancelled_by_admin_id',
+        'cancellation_reason',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'enrolled_at' => 'datetime',
+            'cancelled_at' => 'datetime',
+        ];
+    }
+
+    public function round(): BelongsTo
+    {
+        return $this->belongsTo(Round::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function invitationLink(): BelongsTo
+    {
+        return $this->belongsTo(RoundInvitationLink::class, 'invitation_link_id');
+    }
+
+    public function enrolledByAdmin(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'enrolled_by_admin_id');
+    }
+
+    public function cancelledByAdmin(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by_admin_id');
+    }
+
+    public function projectSubmission(): HasOne
+    {
+        return $this->hasOne(StudentProjectSubmission::class, 'user_id', 'user_id')
+            ->whereColumn('student_project_submissions.round_id', 'round_enrollments.round_id');
+    }
+
+    public function certificateRequest(): HasOne
+    {
+        return $this->hasOne(CertificateRequest::class, 'round_enrollment_id');
+    }
+
+    public function scopeActive($query)
+    {
+        return $query->where('status', 'active');
+    }
+}
