@@ -39,4 +39,29 @@ class AuditLog extends Model
     {
         return $this->belongsTo(User::class, 'admin_id');
     }
+
+    /**
+     * Record an audit event.
+     */
+    public static function record(
+        ?User $admin,
+        string $action,
+        Model $entity,
+        ?array $oldValues = null,
+        ?array $newValues = null
+    ): self {
+        $adminId = $admin?->id ?? User::where('is_admin', true)->value('id');
+
+        return static::create([
+            'admin_id' => $adminId,
+            'action' => $action,
+            'entity_type' => class_basename($entity),
+            'entity_id' => $entity->getKey(),
+            'old_values' => $oldValues,
+            'new_values' => $newValues,
+            'ip_address' => request()?->ip() ?? '127.0.0.1',
+            'user_agent' => request()?->userAgent() ?? 'CLI',
+            'created_at' => now(),
+        ]);
+    }
 }

@@ -22,6 +22,7 @@ class RoundInvitationLink extends Model
         'used_count',
         'expires_at',
         'is_revoked',
+        'is_suspended',
         'revoked_at',
         'revoked_by_admin_id',
         'created_by_admin_id',
@@ -34,6 +35,7 @@ class RoundInvitationLink extends Model
             'used_count' => 'integer',
             'expires_at' => 'datetime',
             'is_revoked' => 'boolean',
+            'is_suspended' => 'boolean',
             'revoked_at' => 'datetime',
         ];
     }
@@ -65,9 +67,51 @@ class RoundInvitationLink extends Model
         return $query->where('token_hash', hash('sha256', $rawToken));
     }
 
-    public function isValid(): bool
+    public function remainingUses(): int
+    {
+        return max(0, $this->max_uses - $this->used_count);
+    }
+
+    public function isExpired(): bool
+    {
+        return $this->expires_at->isPast();
+    }
+
+    public function isExhausted(): bool
+    {
+        return $this->used_count >= $this->max_uses;
+    }
+
+    public function suspend(?User $admin = null): void
     {
         if ($this->is_revoked) {
+            throw new \DomainException('Cannot suspend a permanently revoked invitation link.');
+        }
+
+        $this->update(['is_suspended' => true]);
+    }
+
+    public function reactivate(?User $admin = null): void
+    {
+        if ($this->is_revoked) {
+            throw new \DomainException('Cannot reactivate a permanently revoked invitation link.');
+        }
+
+        $this->update(['is_suspended' => false]);
+    }
+
+    public function revoke(?User $admin = null): void
+    {
+        $this->update([
+            'is_revoked' => true,
+            'revoked_at' => now(),
+            'revoked_by_admin_id' => $admin?->id,
+        ]);
+    }
+
+    public function isValid(): bool
+    {
+        if ($this->is_revoked || $this->is_suspended) {
             return false;
         }
 

@@ -61,4 +61,28 @@ class Course extends Model
     {
         return $this->hasMany(QuestionnaireSubmission::class);
     }
+
+    /**
+     * Retrieve the course for a bound route parameter.
+     * V1 APIs strictly resolve by UUID. Legacy admin routes allow numeric ID.
+     */
+    public function resolveRouteBinding($value, $field = null)
+    {
+        if ($field) {
+            return parent::resolveRouteBinding($value, $field);
+        }
+
+        if (is_string($value) && \Illuminate\Support\Str::isUuid($value)) {
+            return $this->where('uuid', $value)->first();
+        }
+
+        if (is_numeric($value)) {
+            $currentUri = request()?->path() ?? '';
+            if (str_starts_with($currentUri, 'admin/courses')) {
+                return $this->where('id', $value)->first();
+            }
+        }
+
+        return null;
+    }
 }

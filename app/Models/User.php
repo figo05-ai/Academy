@@ -110,6 +110,33 @@ class User extends Authenticatable
     }
 
     /**
+     * Check if user is a Global Supervisor (admin with unrestricted access across all courses).
+     */
+    public function isSupervisor(): bool
+    {
+        return (bool) $this->is_admin && ! $this->adminCourseAssignments()->exists();
+    }
+
+    /**
+     * Check if user is authorized to manage a specific course.
+     * Global Supervisor has full access; Course Admin is scoped to assigned courses.
+     */
+    public function canManageCourse(Course|int $course): bool
+    {
+        if (! $this->is_admin) {
+            return false;
+        }
+
+        if ($this->isSupervisor()) {
+            return true;
+        }
+
+        $courseId = $course instanceof Course ? $course->id : $course;
+
+        return $this->assignedCourses()->where('courses.id', $courseId)->exists();
+    }
+
+    /**
      * Retrieve the user for a bound route parameter.
      * Frontend APIs and public routes must resolve users strictly by UUID.
      * Legacy numeric IDs are kept exclusively for authorized CAD functionality and admin user management.

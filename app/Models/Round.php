@@ -13,6 +13,24 @@ class Round extends Model
 {
     use HasFactory, HasPublicUuid;
 
+    protected static function booted(): void
+    {
+        static::updating(function (Round $round) {
+            if ($round->isDirty('course_id')) {
+                throw new \DomainException('Course cannot be changed after round creation.');
+            }
+            if ($round->isDirty('type')) {
+                throw new \DomainException('Round type cannot be changed after creation.');
+            }
+            if ($round->isDirty('capacity') && $round->capacity < $round->enrolled_count) {
+                throw new \DomainException('Round capacity cannot be reduced below current occupied seats.');
+            }
+            if ($round->isDirty('is_project_required') && $round->enrollments()->exists()) {
+                throw new \DomainException('Project-required setting cannot be changed after student enrollments exist.');
+            }
+        });
+    }
+
     protected $fillable = [
         'uuid',
         'course_id',
@@ -119,6 +137,86 @@ class Round extends Model
     public function isDraft(): bool
     {
         return $this->status === 'draft';
+    }
+
+    public function hasAvailableCapacity(): bool
+    {
+        return $this->enrolled_count < $this->capacity;
+    }
+
+    public function remainingCapacity(): int
+    {
+        return max(0, $this->capacity - $this->enrolled_count);
+    }
+
+    public function activate(?User $admin = null): void
+    {
+        if ($this->isArchived()) {
+            throw new \DomainException('Cannot activate an archived round.');
+        }
+
+        $this->update([
+            'status' => 'active',
+            'closed_at' => null,
+        ]);
+    }
+
+    public function close(?User $admin = null): void
+    {
+        if ($this->isArchived()) {
+            throw new \DomainException('Cannot close an archived round.');
+        }
+
+        $this->update([
+            'status' => 'closed',
+            'closed_at' => now(),
+        ]);
+    }
+
+    public function reopen(?\Carbon\CarbonInterface $newEndDate = null, ?User $admin = null): void
+    {
+        if ($this->isArchived()) {
+            throw new \DomainException('Cannot reopen an archived round directly. Restore it to closed first.');
+        }
+
+        $updates = [
+            'status' => 'active',
+            'closed_at' => null,
+        ];
+
+        if ($newEndDate) {
+            $updates['end_date'] = $newEndDate;
+        }
+
+        $this->update($updates);
+    }
+
+    public function archive(?User $admin = null): void
+    {
+        $this->update([
+            'status' => 'archived',
+        ]);
+    }
+
+    public function restoreToClosed(?User $admin = null): void
+    {
+        if (! $this->isArchived()) {
+            throw new \DomainException('Only archived rounds can be restored to closed.');
+        }
+
+        $this->update([
+            'status' => 'closed',
+            'closed_at' => $this->closed_at ?? now(),
+        ]);
+    }
+
+    public function canBeDeleted(): bool
+    {
+        return $this->isDraft()
+            && $this->enrolled_count === 0
+            && $this->enrollments()->count() === 0
+            && $this->invitationLinks()->count() === 0
+            && $this->projectSubmissions()->count() === 0;
     }
 
     /**

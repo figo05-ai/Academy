@@ -21,12 +21,13 @@ return new class extends Migration
             $table->unsignedInteger('used_count')->default(0);
             $table->timestamp('expires_at'); // Mandatory expiration timestamp
             $table->boolean('is_revoked')->default(false);
+            $table->boolean('is_suspended')->default(false);
             $table->timestamp('revoked_at')->nullable();
             $table->foreignId('revoked_by_admin_id')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignId('created_by_admin_id')->constrained('users')->restrictOnDelete();
             $table->timestamps();
 
-            $table->index(['round_id', 'is_revoked', 'expires_at']);
+            $table->index(['round_id', 'is_revoked', 'is_suspended', 'expires_at'], 'round_links_status_idx');
         });
     }
 
