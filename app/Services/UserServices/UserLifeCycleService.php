@@ -10,10 +10,16 @@ class UserLifeCycleService
 
     public function getDashboardStats(User $user)
     {
+        $roundEnrollments = $user->roundEnrollments()
+            ->with(['round.course', 'round.projectRequirement'])
+            ->latest('enrolled_at')
+            ->get();
+
         // First, check if the user account itself is active.
         if (! $user->is_active) {
             return [
                 'activeCourses' => collect(),
+                'roundEnrollments' => $roundEnrollments,
                 'totalEnrolledCourses' => 0,
                 'overallProgressPercentage' => 0,
                 'completedAssignments' => 0
@@ -49,6 +55,7 @@ class UserLifeCycleService
 
         return [
             'activeCourses' => $activeCourses,
+            'roundEnrollments' => $roundEnrollments,
             'totalEnrolledCourses' => $totalEnrolledCourses,
             'overallProgressPercentage' => $overallProgressPercentage,
             'completedAssignments' => $completedAssignments
@@ -81,9 +88,27 @@ class UserLifeCycleService
             return false;
         }
 
+        // Round-level content access check
+        $roundEnrollment = $user->roundEnrollments()
+            ->whereHas('round', fn ($q) => $q->where('course_id', $course->id))
+            ->with('round')
+            ->latest('enrolled_at')
+            ->first();
+
+        if ($roundEnrollment) {
+            // Cancelled enrollment denies content access
+            if ($roundEnrollment->isCancelled()) {
+                return false;
+            }
+            // Draft or archived round denies content access
+            if ($roundEnrollment->round->isDraft() || $roundEnrollment->round->isArchived()) {
+                return false;
+            }
+        }
+
         $enrollment = $user->courses()->where('course_id', $course->id)->wherePivot('status', 'active')->first();
 
-        if (! $enrollment) {
+        if (! $enrollment && ! $roundEnrollment) {
             return false;
         }
 

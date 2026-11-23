@@ -17,6 +17,7 @@ return [
         'min_digits' => 4,
         'default_storage_disk' => env('CERTIFICATE_STORAGE_DISK', 'contabo_s3'),
         'queue_name' => env('CERTIFICATE_QUEUE_NAME', 'default'),
+        'public_verify_base_url' => env('PUBLIC_VERIFY_BASE_URL', null), // Configured public HTTPS frontend URL
     ],
 
     'downloads' => [

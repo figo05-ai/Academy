@@ -141,7 +141,18 @@ class PdfCertificateService
             'size' => 35,
         ];
 
-        $verificationUrl = url("/api/v1/certificates/verify/{$certificate->uuid}");
+        $publicBaseUrl = config('academy.certificates.public_verify_base_url');
+        if (! empty($publicBaseUrl)) {
+            $verificationUrl = rtrim($publicBaseUrl, '/') . '/' . $certificate->uuid;
+        } elseif (app()->environment('production')) {
+            $frontendUrl = rtrim(config('app.url', 'https://academy.landscape.eg'), '/');
+            if (! str_starts_with($frontendUrl, 'https://')) {
+                $frontendUrl = preg_replace('/^http:\/\//', 'https://', $frontendUrl);
+            }
+            $verificationUrl = "{$frontendUrl}/certificates/verify/{$certificate->uuid}";
+        } else {
+            $verificationUrl = url("/api/v1/certificates/verify/{$certificate->uuid}");
+        }
         $qrPngString = $this->generateQrCodePng($verificationUrl);
 
         $tmpQrFile = tempnam(sys_get_temp_dir(), 'cert_qr_') . '.png';

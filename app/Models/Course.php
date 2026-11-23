@@ -37,6 +37,11 @@ class Course extends Model
         return $this->hasMany(Round::class);
     }
 
+    public function activeRounds(): HasMany
+    {
+        return $this->hasMany(Round::class)->where('status', 'active');
+    }
+
     public function courseAdmins(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'admin_course_assignments')->withTimestamps();
@@ -60,6 +65,16 @@ class Course extends Model
     public function questionnaireSubmissions(): HasMany
     {
         return $this->hasMany(QuestionnaireSubmission::class);
+    }
+
+    public function assignedAdmins(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'admin_course_assignments')->withTimestamps();
+    }
+
+    public function admins(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->assignedAdmins();
     }
 
     /**

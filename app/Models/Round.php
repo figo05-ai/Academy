@@ -139,6 +139,11 @@ class Round extends Model
         return $this->status === 'draft';
     }
 
+    public function getGracePeriodEndsAtAttribute(): ?\Carbon\Carbon
+    {
+        return $this->projectRequirement?->grace_period_ends_at;
+    }
+
     public function hasAvailableCapacity(): bool
     {
         return $this->enrolled_count < $this->capacity;

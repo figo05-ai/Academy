@@ -43,7 +43,11 @@ class CertificateResource extends JsonResource
             'has_pdf' => ! empty($this->pdf_storage_path),
             'pdf_generated_at' => $this->pdf_generated_at?->toIso8601String(),
             'evaluation_completed' => $this->questionnaireSubmission()->exists(),
-            'public_verification_url' => url("/api/v1/certificates/verify/{$this->uuid}"),
+            'public_verification_url' => config('academy.certificates.public_verify_base_url')
+                ? rtrim(config('academy.certificates.public_verify_base_url'), '/') . '/' . $this->uuid
+                : (app()->environment('production')
+                    ? rtrim(config('app.url', 'https://academy.landscape.eg'), '/') . '/certificates/verify/' . $this->uuid
+                    : url("/api/v1/certificates/verify/{$this->uuid}")),
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

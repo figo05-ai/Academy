@@ -94,7 +94,47 @@ Route::middleware(['auth', AdminMiddleware::class])->group(function () {
     Route::put('/admin/sessions/{session}', [AdminSessionController::class, 'update'])->name('admin.sessions.update');
     Route::delete('/admin/sessions/{session}', [AdminSessionController::class, 'destroy'])->name('admin.sessions.destroy');
     Route::post('/admin/sessions/reorder', [AdminSessionController::class, 'reorder'])->name('admin.sessions.reorder');
+
+    // Admin Academy & Rounds Management
+    Route::prefix('admin/academy')->name('admin.academy.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'index'])->name('index');
+        Route::get('/courses/{course:uuid}/rounds', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'courseRounds'])->name('courses.rounds');
+        Route::get('/courses/{course:uuid}/rounds/create', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'createRound'])->name('rounds.create');
+        Route::post('/courses/{course:uuid}/rounds', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'storeRound'])->name('rounds.store');
+        Route::post('/courses/{course:uuid}/admins', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'assignCourseAdmin'])->name('courses.admins.assign');
+        Route::delete('/courses/{course:uuid}/admins/{admin:uuid}', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'removeCourseAdmin'])->name('courses.admins.remove');
+
+        // Round Hub & Lifecycle
+        Route::get('/rounds/{round:uuid}', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'showRound'])->name('rounds.show');
+        Route::get('/rounds/{round:uuid}/edit', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'editRound'])->name('rounds.edit');
+        Route::put('/rounds/{round:uuid}', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'updateRound'])->name('rounds.update');
+        Route::post('/rounds/{round:uuid}/activate', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'activateRound'])->name('rounds.activate');
+        Route::post('/rounds/{round:uuid}/close', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'closeRound'])->name('rounds.close');
+        Route::post('/rounds/{round:uuid}/reopen', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'reopenRound'])->name('rounds.reopen');
+        Route::post('/rounds/{round:uuid}/archive', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'archiveRound'])->name('rounds.archive');
+        Route::post('/rounds/{round:uuid}/restore', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'restoreRound'])->name('rounds.restore');
+
+        // Invitation Links
+        Route::post('/rounds/{round:uuid}/invitation-links', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'storeInvitationLink'])->name('links.store');
+        Route::post('/invitation-links/{link:uuid}/suspend', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'suspendInvitationLink'])->name('links.suspend');
+        Route::post('/invitation-links/{link:uuid}/reactivate', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'reactivateInvitationLink'])->name('links.reactivate');
+        Route::post('/invitation-links/{link:uuid}/revoke', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'revokeInvitationLink'])->name('links.revoke');
+
+        // Round Enrollments
+        Route::post('/rounds/{round:uuid}/enrollments', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'storeEnrollment'])->name('enrollments.store');
+        Route::post('/enrollments/{enrollment:uuid}/cancel', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'cancelEnrollment'])->name('enrollments.cancel');
+        Route::post('/enrollments/{enrollment:uuid}/reactivate', [\App\Http\Controllers\Admin\AdminAcademyController::class, 'reactivateEnrollment'])->name('enrollments.reactivate');
+    });
 });
+
+// Student Invitation Landing & Enrollment Web Routes
+Route::get('/invitation/{token}', [\App\Http\Controllers\Student\StudentInvitationWebController::class, 'show'])->name('invitations.web.show');
+Route::post('/invitation/{token}/enroll', [\App\Http\Controllers\Student\StudentInvitationWebController::class, 'enroll'])
+    ->middleware('auth')
+    ->name('invitations.web.enroll');
+
+// Public Certificate Verification Web Page
+Route::get('/certificates/verify/{uuid}', [\App\Http\Controllers\PublicCertificateWebController::class, 'show'])->name('certificates.verify.web');
 
 // Authenticated User Routes
 Route::middleware(['auth'])->prefix('user')->group(function () {
@@ -104,11 +144,6 @@ Route::middleware(['auth'])->prefix('user')->group(function () {
     Route::get('/courses/{course}', [UserController::class, 'showCourseDetails'])->name('user.course_details');
     Route::post('/sessions/{session}/complete', [UserController::class, 'markSessionComplete'])->name('user.sessions.complete');
 });
-
-
-
-
-
 
 Route::fallback(function () {
     return view('Errors.custom-404');

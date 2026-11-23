@@ -3,6 +3,10 @@
 @section('page_title', 'لوحة الإدارة الأساسية')
 
 @section('sidebar')
+    <a href="{{ route('admin.academy.index') }}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-text-secondary hover:bg-glass-bg hover:text-[#4a662e] transition font-semibold">
+        <i class="fa-solid fa-graduation-cap w-5 text-center"></i>
+        إدارة الأكاديمية والدفعات
+    </a>
     <a href="{{ route('admin.users.index') }}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-text-secondary hover:bg-glass-bg hover:text-[#4a662e] transition font-semibold">
         <i class="fa-solid fa-users w-5 text-center"></i>
         إدارة المستخدمين
