@@ -1132,10 +1132,16 @@ class CertificateManagementTest extends TestCase
         $this->assertSame('application/pdf', $streamResponse->headers->get('Content-Type'));
         $this->assertStringContainsString("Certificate_{$certificate->certificate_number}.pdf", $streamResponse->headers->get('Content-Disposition'));
 
-        // Grant is now consumed
+        // When streaming begins: grant is marked 'streaming' without claiming download completed prematurely
         $grant->refresh();
         $this->assertTrue((bool) $grant->is_used);
         $this->assertSame(1, $grant->download_count);
+        $this->assertSame('streaming', $grant->status);
+        $this->assertNull($grant->completed_at);
+
+        // When client receives full stream bytes:
+        $streamResponse->streamedContent();
+        $grant->refresh();
         $this->assertSame('completed', $grant->status);
         $this->assertNotNull($grant->completed_at);
 

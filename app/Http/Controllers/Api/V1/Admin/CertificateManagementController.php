@@ -208,7 +208,13 @@ class CertificateManagementController extends Controller
         Gate::authorize('reopenDownload', $certificate);
 
         try {
-            $expiresAt = Carbon::parse($request->validated('expires_at'));
+            if ($request->filled('duration_hours')) {
+                $hours = (int) $request->input('duration_hours');
+                $expiresAt = now()->addHours($hours);
+            } else {
+                $expiresAt = Carbon::parse($request->validated('expires_at'));
+            }
+
             $grant = $this->downloadService->reopenDownload(
                 $request->user(),
                 $certificate,

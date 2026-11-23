@@ -216,6 +216,11 @@ class User extends Authenticatable
             'english_name_locked_by_admin_id' => $supervisor->id,
         ]);
 
+        // Sync non-historical certificates with updated student English name
+        $this->certificates()->where('is_historical', false)->update([
+            'student_name_english' => trim($englishName),
+        ]);
+
         AuditLog::record($supervisor, 'official_english_name_corrected', $this, [
             'official_english_name' => $oldName,
         ], [

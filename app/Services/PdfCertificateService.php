@@ -92,6 +92,21 @@ class PdfCertificateService
             'align' => 'C',
         ], $certificate->course_title);
 
+        // 2b. Overlay Round Title (e.g. Round 01)
+        if (! empty($certificate->round_title)) {
+            $this->renderField($pdf, $layout['round_title'] ?? [
+                'x' => 20,
+                'y' => 128,
+                'w' => 257,
+                'h' => 8,
+                'font' => 'Arial',
+                'style' => '',
+                'size' => 12,
+                'color' => [71, 85, 105],
+                'align' => 'C',
+            ], $certificate->round_title);
+        }
+
         // 3. Overlay Certificate Serial Number
         $this->renderField($pdf, $layout['certificate_number'] ?? [
             'x' => 20,
@@ -222,6 +237,17 @@ class PdfCertificateService
                 'style' => 'B',
                 'size' => 16,
                 'color' => [30, 41, 59],
+                'align' => 'C',
+            ],
+            'round_title' => [
+                'x' => 20,
+                'y' => 128,
+                'w' => 257,
+                'h' => 8,
+                'font' => 'Arial',
+                'style' => '',
+                'size' => 12,
+                'color' => [71, 85, 105],
                 'align' => 'C',
             ],
             'certificate_number' => [

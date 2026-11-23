@@ -95,7 +95,9 @@ class CertificateDownloadService
             'token_hash' => hash('sha256', $rawToken),
         ]);
 
-        $downloadUrl = url("/api/v1/certificates/{$certificate->uuid}/download?token={$rawToken}");
+        $ttlMinutes = config('academy.downloads.signed_url_ttl_minutes', 60);
+        $urlExpiresAt = now()->addMinutes($ttlMinutes);
+        $downloadUrl = url("/api/v1/certificates/{$certificate->uuid}/download?token={$rawToken}&expires={$urlExpiresAt->timestamp}");
 
         return [
             'download_url' => $downloadUrl,
@@ -115,6 +117,17 @@ class CertificateDownloadService
 
         if (! $certificate->is_active) {
             abort(404, 'No Valid Certificate Found');
+        }
+
+        if (! $certificate->pdf_storage_path) {
+            abort(404, 'Certificate file not available for download.');
+        }
+
+        if ($request->has('expires')) {
+            $urlExpiresAt = (int) $request->query('expires');
+            if (now()->timestamp > $urlExpiresAt) {
+                abort(403, 'Download URL has expired. Please request a new download link.');
+            }
         }
 
         $tokenHash = hash('sha256', $rawToken);
@@ -138,11 +151,11 @@ class CertificateDownloadService
                 abort(403, 'Download entitlement has expired.');
             }
 
+            // Mark streaming started and consume grant atomically
             $grant->update([
-                'status' => 'completed',
+                'status' => 'streaming',
                 'is_used' => true,
                 'download_count' => $grant->download_count + 1,
-                'completed_at' => now(),
                 'first_downloaded_at' => $grant->first_downloaded_at ?? now(),
                 'last_downloaded_at' => now(),
                 'last_download_ip' => $request->ip(),
@@ -158,9 +171,24 @@ class CertificateDownloadService
         }
 
         $fileName = "Certificate_{$certificate->certificate_number}.pdf";
+        $fileSize = $disk->size($certificate->pdf_storage_path);
 
-        return $disk->response($certificate->pdf_storage_path, $fileName, [
+        return response()->streamDownload(function () use ($disk, $certificate, $grant, $fileSize) {
+            $stream = $disk->readStream($certificate->pdf_storage_path);
+            $bytesStreamed = 0;
+            if (is_resource($stream)) {
+                while (! feof($stream)) {
+                    $chunk = fread($stream, 1024 * 64);
+                    echo $chunk;
+                    flush();
+                    $bytesStreamed += strlen($chunk);
+                }
+                fclose($stream);
+            }
+            $grant->markCompleted($bytesStreamed ?: $fileSize);
+        }, $fileName, [
             'Content-Type' => 'application/pdf',
+            'Content-Length' => (string) $fileSize,
             'Cache-Control' => 'private, no-cache, must-revalidate',
         ]);
     }

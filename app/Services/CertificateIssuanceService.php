@@ -132,12 +132,12 @@ class CertificateIssuanceService
     }
 
     /**
-     * Grant a manual certificate issuance exception with required reason and audit logging.
+     * Grant a manual certificate issuance exception with optional reason and audit logging.
      */
     public function grantException(
         User $admin,
         RoundEnrollment $enrollment,
-        string $reason,
+        ?string $reason = null,
         ?string $notes = null
     ): CertificateRequest {
         $round = $enrollment->round;
@@ -414,9 +414,15 @@ class CertificateIssuanceService
         Certificate $certificate,
         ?string $notes = null
     ): Certificate {
-        if (! $certificate->is_historical || $certificate->claim_status === 'approved') {
+        if (! $certificate->is_historical || $certificate->claim_status === 'approved' || $certificate->user_id !== null) {
             throw ValidationException::withMessages([
                 'certificate' => 'This certificate is not available for historical ownership claims.',
+            ]);
+        }
+
+        if ($certificate->claim_status === 'pending_approval' && $certificate->claimed_by_user_id !== $student->id) {
+            throw ValidationException::withMessages([
+                'certificate' => 'A pending claim is already under review for this certificate.',
             ]);
         }
 

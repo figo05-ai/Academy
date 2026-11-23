@@ -15,7 +15,7 @@ class CertificateExceptionRequest extends FormRequest
     {
         return [
             'enrollment_uuid' => 'required|uuid',
-            'exception_reason' => 'required|string|min:5|max:1000',
+            'exception_reason' => 'nullable|string|max:1000',
             'notes' => 'nullable|string|max:1000',
         ];
     }
