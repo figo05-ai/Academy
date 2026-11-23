@@ -95,6 +95,11 @@ export const navigationItems: NavItem[] = [
         href: "/user/dashboard",
       },
       {
+        id: "user-certificates",
+        title: "شهاداتي المعتمدة",
+        href: "/user/certificates",
+      },
+      {
         id: "admin-academy",
         title: "إدارة الدفعات والأكاديمية",
         href: "/admin/academy",

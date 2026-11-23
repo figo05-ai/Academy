@@ -34,7 +34,9 @@ class CertificateResource extends JsonResource
             'student' => $this->when($this->user !== null, [
                 'uuid' => $this->user?->uuid,
                 'name' => $this->user?->name,
+                'email' => $this->user?->email,
                 'official_english_name' => $this->user?->official_english_name,
+                'is_english_name_locked' => (bool) $this->user?->is_english_name_locked,
             ]),
             'template_version' => $this->template_version,
             'is_active' => $this->is_active,
@@ -43,6 +45,16 @@ class CertificateResource extends JsonResource
             'has_pdf' => ! empty($this->pdf_storage_path),
             'pdf_generated_at' => $this->pdf_generated_at?->toIso8601String(),
             'evaluation_completed' => $this->questionnaireSubmission()->exists(),
+            'download_grant' => $this->when($this->relationLoaded('downloadGrants'), function () {
+                $latest = $this->downloadGrants->sortByDesc('created_at')->first();
+                if (! $latest) return null;
+                return [
+                    'uuid' => $latest->uuid,
+                    'is_used' => (bool) $latest->is_used,
+                    'is_perpetual' => (bool) $latest->is_perpetual,
+                    'expires_at' => $latest->expires_at?->toIso8601String(),
+                ];
+            }),
             'public_verification_url' => config('academy.certificates.public_verify_base_url')
                 ? rtrim(config('academy.certificates.public_verify_base_url'), '/') . '/' . $this->uuid
                 : (app()->environment('production')

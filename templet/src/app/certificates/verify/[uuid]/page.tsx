@@ -195,9 +195,9 @@ export default async function CertificateVerifyPage({
                     <i className="fa-solid fa-triangle-exclamation"></i>
                   </div>
 
-                  <h3 className="fw-black text-danger mb-2">شهادة غير معتمدة أو ملغاة</h3>
+                  <h3 className="fw-black text-danger mb-2">No Valid Certificate Found</h3>
                   <p className="text-muted mb-4 small">
-                    الرمز الرقمي أو الشهادة المطلوبة غير مسجلة في سجلات الأكاديمية الرسمية، أو تم إلغاؤها من قِبل إدارة الأكاديمية.
+                    لم يتم العثور على شهادة صالحة أو معتمدة بهذا الرمز الرقمي، أو ربما تم إلغاؤها من قِبل إدارة الأكاديمية.
                   </p>
 
                   <Link href="/" className="btn_1 mx-auto">

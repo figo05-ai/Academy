@@ -34,6 +34,67 @@ class CertificateManagementController extends Controller
     ) {}
 
     /**
+     * List issued certificates for courses the admin can manage.
+     */
+    public function index(Request $request): AnonymousResourceCollection
+    {
+        $user = auth()->user();
+        $query = Certificate::with(['course', 'round', 'user', 'downloadGrants'])->latest('issue_date');
+
+        if (! $user->isSupervisor()) {
+            $assignedIds = $user->assignedCourses()->pluck('courses.id');
+            $query->whereIn('course_id', $assignedIds);
+        }
+
+        if ($request->filled('round_uuid')) {
+            $round = Round::findByUuid($request->input('round_uuid'))->first();
+            if ($round) {
+                $query->where('round_id', $round->id);
+            }
+        }
+
+        if ($request->filled('search')) {
+            $s = $request->input('search');
+            $query->where(function ($q) use ($s) {
+                $q->where('certificate_number', 'like', "%{$s}%")
+                    ->orWhere('student_name_english', 'like', "%{$s}%")
+                    ->orWhere('student_name_arabic', 'like', "%{$s}%");
+            });
+        }
+
+        return CertificateResource::collection($query->get());
+    }
+
+    /**
+     * List all certificate requests across managed courses/rounds.
+     */
+    public function listAllRequests(Request $request): AnonymousResourceCollection
+    {
+        $user = auth()->user();
+        $query = CertificateRequest::with(['user', 'round.course'])->latest();
+
+        if (! $user->isSupervisor()) {
+            $assignedIds = $user->assignedCourses()->pluck('courses.id');
+            $query->whereHas('round', function ($q) use ($assignedIds) {
+                $q->whereIn('course_id', $assignedIds);
+            });
+        }
+
+        if ($request->filled('round_uuid')) {
+            $round = Round::findByUuid($request->input('round_uuid'))->first();
+            if ($round) {
+                $query->where('round_id', $round->id);
+            }
+        }
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->input('status'));
+        }
+
+        return CertificateRequestResource::collection($query->get());
+    }
+
+    /**
      * List certificate requests for a round.
      */
     public function listRequests(Round $round): AnonymousResourceCollection

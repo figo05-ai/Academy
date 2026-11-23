@@ -62,6 +62,9 @@ class AcademyApiController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'is_admin' => (bool) $user->is_admin,
+                'is_supervisor' => (bool) $user->isSupervisor(),
+                'official_english_name' => $user->official_english_name,
+                'is_english_name_locked' => (bool) $user->is_english_name_locked,
             ],
         ]);
     }
@@ -246,22 +249,30 @@ class AcademyApiController extends Controller
     public function publicGallery(Request $request): JsonResponse
     {
         $projects = StudentProjectSubmission::where('is_published_to_works', true)
-            ->where('status', 'approved')
             ->with([
-                'latestRevision.files',
+                'revisions.files',
                 'round.course',
                 'user',
             ])
             ->latest('published_at')
             ->get()
             ->map(function ($sub) {
-                $latest = $sub->latestRevision;
-                $files = $latest ? $latest->files->where('is_approved_for_public', true) : collect();
+                // Find latest revision that has approved public files, or fallback to latest
+                $approvedRevision = $sub->revisions
+                    ->filter(fn ($rev) => $rev->files->contains('is_approved_for_public', true))
+                    ->sortByDesc('revision_number')
+                    ->first() ?? $sub->latestRevision;
+
+                $files = $approvedRevision ? $approvedRevision->files->where('is_approved_for_public', true) : collect();
                 $cover = $files->firstWhere('is_cover', true) ?? $files->first();
+
+                if (! $cover && $files->isEmpty()) {
+                    return null;
+                }
 
                 return [
                     'uuid' => $sub->uuid,
-                    'project_title' => $latest?->project_title ?? 'مشروع التخرج المعتمد',
+                    'project_title' => $approvedRevision?->project_title ?? 'مشروع التخرج المعتمد',
                     'student_name' => $sub->user?->name ?? 'متدرب متميز',
                     'course_title' => $sub->round?->course?->title ?? 'دبلومة اللاندسكيب المتخصصة',
                     'round_number' => $sub->round?->round_number,
@@ -283,7 +294,9 @@ class AcademyApiController extends Controller
                         ];
                     }),
                 ];
-            });
+            })
+            ->filter()
+            ->values();
 
         return response()->json([
             'data' => $projects,

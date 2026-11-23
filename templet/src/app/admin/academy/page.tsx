@@ -119,7 +119,15 @@ export default function AdminAcademyOverviewPage() {
                     </p>
                   </div>
 
-                  <div>
+                  <div className="d-flex align-items-center gap-2 flex-wrap">
+                    <Link
+                      href="/admin/academy/certificates"
+                      className="btn btn-outline-warning rounded-pill px-3.5 py-2 small fw-bold text-dark d-flex align-items-center gap-2 shadow-sm"
+                      style={{ border: "1px solid #f59e0b" }}
+                    >
+                      <i className="fa-solid fa-award text-warning"></i>
+                      إدارة الشهادات والاعتمادات
+                    </Link>
                     <span className="badge px-3 py-2 rounded-pill fw-bold" style={{ backgroundColor: "#ede9fe", color: "#6d28d9" }}>
                       <i className="fa-solid fa-crown me-1"></i> مشرف عام (SUPERVISOR)
                     </span>

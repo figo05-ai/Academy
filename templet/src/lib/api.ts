@@ -10,6 +10,9 @@ export interface UserProfile {
   name: string;
   email: string;
   is_admin: boolean;
+  is_supervisor?: boolean;
+  official_english_name?: string | null;
+  is_english_name_locked?: boolean;
 }
 
 export interface ApiResponse<T = any> {

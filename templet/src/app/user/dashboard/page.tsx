@@ -141,7 +141,10 @@ export default function StudentDashboardPage() {
                     </p>
                   </div>
 
-                  <div className="d-flex align-items-center gap-2">
+                  <div className="d-flex align-items-center gap-2 flex-wrap">
+                    <Link href="/user/certificates" className="btn btn-outline-success rounded-pill px-4 py-2 small fw-bold">
+                      <i className="fa-solid fa-award me-1"></i> شهاداتي المعتمدة
+                    </Link>
                     <Link href="/training#programs" className="btn btn-outline-secondary rounded-pill px-4 py-2 small fw-bold">
                       <i className="fa-solid fa-compass me-1"></i> استكشف المزيد
                     </Link>

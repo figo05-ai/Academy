@@ -474,6 +474,33 @@ export default function RoundHubPage({
                 </div>
               )}
 
+              {/* Certificates & Accreditation Hub Banner */}
+              <div
+                className="card border-0 shadow-sm p-4 p-md-5 rounded-4 mb-4"
+                style={{ backgroundColor: "#ffffff", border: "1px solid var(--border-color)", borderRadius: "24px" }}
+              >
+                <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                  <div>
+                    <h3 className="fw-black mb-1 d-flex align-items-center gap-2" style={{ color: "var(--brand-primary)" }}>
+                      <i className="fa-solid fa-award text-warning"></i>
+                      الشهادات واستحقاقات التخرج الرسمية
+                    </h3>
+                    <p className="text-muted small mb-0">
+                      متابعة إصدار الشهادات المعتمدة، استحقاقات الطلاب، تصحيح الأسماء بالإنجليزية، وإدارة أذونات التحميل.
+                    </p>
+                  </div>
+
+                  <Link
+                    href="/admin/academy/certificates"
+                    className="btn btn-outline-warning px-4 py-2.5 fw-bold rounded-pill text-dark text-center shadow-sm text-decoration-none"
+                    style={{ border: "1px solid #f59e0b" }}
+                  >
+                    <i className="fa-solid fa-certificate me-2 text-warning"></i>
+                    إدارة شهادات الدفعة
+                  </Link>
+                </div>
+              </div>
+
               {/* 1. Invitation Links Management Section */}
               <div className="card border-0 shadow-sm p-4 p-md-5 rounded-4 mb-4" style={{ backgroundColor: "#ffffff", border: "1px solid var(--border-color)", borderRadius: "24px" }}>
                 <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">

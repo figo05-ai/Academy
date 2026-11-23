@@ -185,7 +185,14 @@ export default function CourseRoundsPage({
                     <p className="text-muted small mb-0 max-w-2xl">{course?.description}</p>
                   </div>
 
-                  <div>
+                  <div className="d-flex align-items-center gap-2 flex-wrap">
+                    <Link
+                      href={`/admin/academy/courses/${courseUuid}/certificate-templates`}
+                      className="btn btn-outline-warning rounded-pill px-3.5 py-2.5 fw-bold small text-nowrap text-dark shadow-sm"
+                      style={{ border: "1px solid #f59e0b" }}
+                    >
+                      <i className="fa-solid fa-file-pdf text-danger me-1"></i> قوالب الشهادات
+                    </Link>
                     <Link
                       href={`/admin/academy/courses/${courseUuid}/rounds/create`}
                       className="btn_1 px-4 py-2.5 fw-bold small text-nowrap"

@@ -24,6 +24,7 @@ class CertificateTemplateResource extends JsonResource
             'version' => $this->version,
             'layout_config' => $this->layout_config,
             'is_active' => $this->is_active,
+            'is_default' => (bool) ($this->course?->default_certificate_template_id === $this->id),
             'has_uploaded_template' => ! empty($this->uploaded_template_path),
             'created_at' => $this->created_at?->toIso8601String(),
         ];

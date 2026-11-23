@@ -165,11 +165,6 @@ export default function AdminProjectReviewPage({
       return;
     }
 
-    if (decision === "reject" && !adminFeedback.trim()) {
-      setErrorMsg("يجب كتابة ملاحظات وتوجيهات واضحة للطالب عند رفض المشروع وطلب التعديل.");
-      return;
-    }
-
     setReviewing(true);
 
     try {
@@ -608,21 +603,16 @@ export default function AdminProjectReviewPage({
             {/* Admin Feedback Input */}
             <div className="mb-4">
               <label className="form-label fw-bold small text-muted">
-                {decision === "reject" ? (
-                  <span className="text-danger fw-bold">ملاحظات وتوجيهات التعديل المطلوبة (إلزامية عند الرفض) *</span>
-                ) : (
-                  <span>ملاحظات المشرف للطالب (اختياري)</span>
-                )}
+                <span>ملاحظات وتوجيهات المشرف (اختياري)</span>
               </label>
               <textarea
                 rows={4}
-                required={decision === "reject"}
                 value={adminFeedback}
                 onChange={(e) => setAdminFeedback(e.target.value)}
                 className="form-control rounded-3 border"
                 placeholder={
                   decision === "reject"
-                    ? "وضح للطالب بالتفصيل التعديلات المعمارية أو الفنية المطلوبة، الإضاءة، الخامات، أو المتطلبات المتبقية..."
+                    ? "وضح للطالب التعديلات المعمارية أو الفنية المطلوبة، الإضاءة، الخامات..."
                     : "أي تهنئة أو تعليق فني يظهر للطالب مع الاعتماد..."
                 }
               />

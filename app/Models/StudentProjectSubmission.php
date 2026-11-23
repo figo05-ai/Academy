@@ -56,14 +56,16 @@ class StudentProjectSubmission extends Model
         return 1 + $maxResubmissions;
     }
 
-    public function canResubmit(): bool
-    {
-        return $this->current_revision_number < $this->maxAllowedRevisions();
-    }
-
     public function remainingResubmissions(): int
     {
-        return max(0, $this->maxAllowedRevisions() - $this->current_revision_number);
+        $maxResubmissions = $this->round?->projectRequirement?->max_resubmissions ?? 2;
+        $resubmissionsMade = max(0, $this->current_revision_number - 1);
+        return max(0, $maxResubmissions - $resubmissionsMade);
+    }
+
+    public function canResubmit(): bool
+    {
+        return $this->remainingResubmissions() > 0;
     }
 
     /**

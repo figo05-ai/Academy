@@ -141,6 +141,8 @@ Route::prefix('v1/admin')->middleware(['auth:sanctum,web', \App\Http\Middleware\
     Route::post('/submissions/{submission}/reopen', [\App\Http\Controllers\Api\V1\Admin\ProjectReviewController::class, 'reopen'])->name('api.v1.admin.submissions.reopen');
 
     // Certificate Management & Issuance
+    Route::get('/certificates', [\App\Http\Controllers\Api\V1\Admin\CertificateManagementController::class, 'index'])->name('api.v1.admin.certificates.index');
+    Route::get('/certificate-requests', [\App\Http\Controllers\Api\V1\Admin\CertificateManagementController::class, 'listAllRequests'])->name('api.v1.admin.cert_requests.all');
     Route::get('/rounds/{round}/certificate-requests', [\App\Http\Controllers\Api\V1\Admin\CertificateManagementController::class, 'listRequests'])->name('api.v1.admin.rounds.cert_requests.index');
     Route::post('/rounds/{round}/certificates/manual-eligibility', [\App\Http\Controllers\Api\V1\Admin\CertificateManagementController::class, 'manualEligibility'])->name('api.v1.admin.rounds.cert_manual_eligibility');
     Route::post('/rounds/{round}/certificates/exceptions', [\App\Http\Controllers\Api\V1\Admin\CertificateManagementController::class, 'grantException'])->name('api.v1.admin.rounds.cert_exceptions');
