@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, use } from "react";
+import { useState, useEffect, use } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 
 export default function CreateRoundPage({
   params,
@@ -14,9 +15,20 @@ export default function CreateRoundPage({
 }) {
   const { courseUuid } = use(params);
   const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authLoading) {
+      if (!user) {
+        router.push(`/signin?redirect=/admin/academy/courses/${courseUuid}/rounds/create`);
+      } else if (!user.is_admin) {
+        setErrorMsg("عفواً، لا تملك صلاحية المشرف للوصول إلى هذه الصفحة (403 Forbidden).");
+      }
+    }
+  }, [user, authLoading, courseUuid]);
 
   const [formData, setFormData] = useState({
     round_number: "",
@@ -42,21 +54,23 @@ export default function CreateRoundPage({
     const payload: any = {
       round_number: parseInt(formData.round_number) || undefined,
       title: formData.title,
-      type: formData.type,
+      type: formData.type === "in_person" || formData.type === "hybrid" ? "online" : formData.type,
       capacity: parseInt(formData.capacity),
-      start_date: formData.start_date,
-      end_date: formData.end_date,
-      is_project_required: formData.is_project_required ? 1 : 0,
+      start_date: formData.start_date.replace("T", " "),
+      end_date: formData.end_date.replace("T", " "),
+      is_project_required: Boolean(formData.is_project_required),
     };
 
     if (formData.is_project_required) {
-      payload.project_title = formData.project_title;
-      payload.project_description = formData.project_description;
-      payload.required_images_count = parseInt(formData.required_images_count);
-      payload.max_optional_images_count = parseInt(formData.max_optional_images_count);
-      payload.max_resubmissions = parseInt(formData.max_resubmissions);
+      payload.project_requirements = {
+        title: formData.project_title || "مشروع التخرج النهائي",
+        description: formData.project_description || "",
+        required_images_count: parseInt(formData.required_images_count) || 4,
+        max_optional_images_count: parseInt(formData.max_optional_images_count) || 6,
+        max_resubmissions: parseInt(formData.max_resubmissions) || 2,
+      };
       if (formData.grace_period_ends_at) {
-        payload.grace_period_ends_at = formData.grace_period_ends_at;
+        payload.project_requirements.grace_period_ends_at = formData.grace_period_ends_at.replace("T", " ");
       }
     }
 

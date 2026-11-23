@@ -5,7 +5,8 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { apiRequest, getAuthToken } from "@/lib/api";
+import { apiRequest } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 
 interface InvitationData {
   valid: boolean;
@@ -46,16 +47,16 @@ export default function InvitationPage({
 }) {
   const { token } = use(params);
   const router = useRouter();
+  const { user } = useAuth();
+  const isAuth = !!user;
 
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<InvitationData | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [enrolling, setEnrolling] = useState(false);
   const [enrollSuccess, setEnrollSuccess] = useState<string | null>(null);
-  const [isAuth, setIsAuth] = useState(false);
 
   useEffect(() => {
-    setIsAuth(!!getAuthToken());
 
     async function loadInvitation() {
       setLoading(true);

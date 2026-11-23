@@ -187,9 +187,15 @@ Route::get('v1/certificates/{certificateUuid}/download', [\App\Http\Controllers\
 Route::get('v1/projects/files/{fileUuid}', [\App\Http\Controllers\Api\V1\ProjectFileController::class, 'view'])->name('api.v1.projects.files.view');
 
 // Next.js Academy Integration Endpoints
-Route::post('v1/auth/login', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'login'])->name('api.v1.auth.login');
-Route::middleware('auth:sanctum,web')->get('v1/auth/me', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'me'])->name('api.v1.auth.me');
-Route::middleware('auth:sanctum,web')->get('v1/student/dashboard', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'studentDashboard'])->name('api.v1.student.dashboard');
+Route::post('v1/auth/login', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'login'])
+    ->middleware('throttle:5,1')
+    ->name('api.v1.auth.login');
+
+Route::middleware('auth:sanctum,web')->group(function () {
+    Route::get('v1/auth/me', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'me'])->name('api.v1.auth.me');
+    Route::post('v1/auth/logout', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'logout'])->name('api.v1.auth.logout');
+    Route::get('v1/student/dashboard', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'studentDashboard'])->name('api.v1.student.dashboard');
+});
 
 Route::prefix('v1/admin')->middleware(['auth:sanctum,web', \App\Http\Middleware\AdminMiddleware::class])->group(function () {
     Route::get('/academy/overview', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'adminOverview'])->name('api.v1.admin.academy.overview');

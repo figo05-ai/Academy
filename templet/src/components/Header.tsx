@@ -6,8 +6,10 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { navigationItems } from "@/data/navigation";
 import { ACADEMY_SOCIAL_LINKS } from "@/data/social";
+import { useAuth } from "@/lib/auth-context";
 
 export default function Header() {
+  const { user, logout } = useAuth();
   const pathname = usePathname();
   const [isSticky, setIsSticky] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -337,14 +339,38 @@ export default function Header() {
 
             {/* Mobile Drawer Actions */}
             <div className="mobile-drawer-actions mt-4 pt-3 border-top">
-              <Link
-                href="/signin"
-                className="btn_1 w-100 text-center mb-2 d-inline-flex justify-content-center align-items-center"
-                onClick={() => setIsDrawerOpen(false)}
-              >
-                تسجيل الدخول
-                <i className="fas fa-sign-in-alt ms-2" aria-hidden="true"></i>
-              </Link>
+              {user ? (
+                <>
+                  <div className="p-2.5 rounded-3 mb-2 text-center" style={{ backgroundColor: "var(--bg-alt)" }}>
+                    <div className="fw-bold small" style={{ color: "var(--brand-primary)" }}>
+                      <i className="fa-solid fa-user-circle text-success me-1"></i> {user.name}
+                    </div>
+                    <div className="text-muted small" style={{ fontSize: "11px" }}>{user.email}</div>
+                  </div>
+                  <Link
+                    href={user.is_admin ? "/admin/academy" : "/user/dashboard"}
+                    className="btn_1 w-100 text-center mb-2 d-inline-flex justify-content-center align-items-center"
+                    onClick={() => setIsDrawerOpen(false)}
+                  >
+                    {user.is_admin ? "لوحة إدارة الأكاديمية" : "لوحة متابعة الطالب"}
+                  </Link>
+                  <button
+                    onClick={() => { setIsDrawerOpen(false); logout(); }}
+                    className="btn btn-outline-danger w-100 text-center py-2 rounded-pill fw-bold small mb-2"
+                  >
+                    تسجيل الخروج
+                  </button>
+                </>
+              ) : (
+                <Link
+                  href="/signin"
+                  className="btn_1 w-100 text-center mb-2 d-inline-flex justify-content-center align-items-center"
+                  onClick={() => setIsDrawerOpen(false)}
+                >
+                  تسجيل الدخول
+                  <i className="fas fa-sign-in-alt ms-2" aria-hidden="true"></i>
+                </Link>
+              )}
               <Link
                 href="/contact"
                 className="btn_secondary w-100 text-center d-inline-flex justify-content-center align-items-center"
@@ -751,27 +777,55 @@ export default function Header() {
               {/* Left Column: Action Buttons & Mobile Hamburger */}
               <div className="col-xl-3 col-lg-3 col-6 ab-header-btn-col" style={{ textAlign: "left", direction: "rtl" }}>
                 <div className="buttons_area d-inline-flex align-items-center gap-2">
-                  <Link
-                    href="/signin"
-                    className="btn_1 header_signin_btn"
-                    title="تسجيل الدخول إلى حسابك"
-                  >
-                    تسجيل الدخول{" "}
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      width="10"
-                      height="10"
-                      viewBox="0 0 12 12"
-                      fill="none"
-                      style={{ transform: "scaleX(-1)", marginRight: "6px", marginLeft: 0 }}
-                      aria-hidden="true"
+                  {user ? (
+                    <div className="d-inline-flex align-items-center gap-2">
+                      <Link
+                        href={user.is_admin ? "/admin/academy" : "/user/dashboard"}
+                        className="btn btn-sm btn-light border rounded-pill px-3 py-1.5 fw-bold d-inline-flex align-items-center gap-1.5"
+                        style={{ fontSize: "12px", color: "var(--brand-primary)" }}
+                        title="لوحة المتابعة"
+                      >
+                        <i className="fa-solid fa-user-circle text-success fs-6"></i>
+                        <span>{user.name.split(" ")[0]}</span>
+                        {user.is_admin && (
+                          <span className="badge px-1.5 py-0.5 rounded-pill" style={{ backgroundColor: "#ede9fe", color: "#6d28d9", fontSize: "10px" }}>
+                            مشرف
+                          </span>
+                        )}
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => logout()}
+                        className="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-1 fw-bold"
+                        style={{ fontSize: "12px" }}
+                        title="تسجيل الخروج"
+                      >
+                        <i className="fa-solid fa-arrow-right-from-bracket"></i>
+                      </button>
+                    </div>
+                  ) : (
+                    <Link
+                      href="/signin"
+                      className="btn_1 header_signin_btn"
+                      title="تسجيل الدخول إلى حسابك"
                     >
-                      <path
-                        d="M12 0.514515V9.43267C12 9.56914 11.9459 9.7 11.8494 9.79647C11.7528 9.89294 11.6219 9.94721 11.4856 9.94721C11.3491 9.94721 11.2183 9.89294 11.1217 9.79647C11.0252 9.7 10.971 9.56914 10.971 9.43267V1.75791L0.869497 11.8508C0.77398 11.9463 0.644425 12 0.509332 12C0.374252 12 0.244696 11.9463 0.149179 11.8508C0.0536616 11.7554 0 11.6258 0 11.4907C0 11.3556 0.0536616 11.2261 0.149179 11.1306L10.2421 1.02903H2.56737C2.43092 1.02903 2.30005 0.974819 2.20356 0.878326C2.10707 0.781834 2.05286 0.650973 2.05286 0.514515C2.05286 0.378056 2.10707 0.247196 2.20356 0.150703C2.30005 0.0542101 2.43092 1.21958e-05 2.56737 0H11.4856C11.6219 1.21958e-05 11.7528 0.0542101 11.8494 0.150703C11.9459 0.247196 12 0.378056 12 0.514515Z"
-                        fill="white"
-                      />
-                    </svg>
-                  </Link>
+                      تسجيل الدخول{" "}
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="10"
+                        height="10"
+                        viewBox="0 0 12 12"
+                        fill="none"
+                        style={{ transform: "scaleX(-1)", marginRight: "6px", marginLeft: 0 }}
+                        aria-hidden="true"
+                      >
+                        <path
+                          d="M12 0.514515V9.43267C12 9.56914 11.9459 9.7 11.8494 9.79647C11.7528 9.89294 11.6219 9.94721 11.4856 9.94721C11.3491 9.94721 11.2183 9.89294 11.1217 9.79647C11.0252 9.7 10.971 9.56914 10.971 9.43267V1.75791L0.869497 11.8508C0.77398 11.9463 0.644425 12 0.509332 12C0.374252 12 0.244696 11.9463 0.149179 11.8508C0.0536616 11.7554 0 11.6258 0 11.4907C0 11.3556 0.0536616 11.2261 0.149179 11.1306L10.2421 1.02903H2.56737C2.43092 1.02903 2.30005 0.974819 2.20356 0.878326C2.10707 0.781834 2.05286 0.650973 2.05286 0.514515C2.05286 0.378056 2.10707 0.247196 2.20356 0.150703C2.30005 0.0542101 2.43092 1.21958e-05 2.56737 0H11.4856C11.6219 1.21958e-05 11.7528 0.0542101 11.8494 0.150703C11.9459 0.247196 12 0.378056 12 0.514515Z"
+                          fill="white"
+                        />
+                      </svg>
+                    </Link>
+                  )}
                 </div>
                 <div className="ab-main-menu-bars d-inline-block d-lg-none ms-3">
                   <button

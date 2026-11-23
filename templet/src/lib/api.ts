@@ -1,64 +1,55 @@
 /**
- * API client helper for Academy Next.js frontend communicating with Laravel backend.
+ * Unified API Client for Academy Next.js Frontend.
+ * Communicates with Next.js BFF Route Handlers which securely bridge
+ * first-party HTTP-Only cookies to Laravel Sanctum Bearer tokens.
+ * Long-lived authentication tokens are NEVER stored in browser localStorage.
  */
 
-const API_BASE_URL = typeof window === "undefined" 
-  ? (process.env.LARAVEL_API_URL || "http://127.0.0.1:8000/api")
-  : "/api";
+export interface UserProfile {
+  uuid: string;
+  name: string;
+  email: string;
+  is_admin: boolean;
+}
 
 export interface ApiResponse<T = any> {
-  data?: T;
-  error?: string;
-  errors?: Record<string, string[]>;
+  ok: boolean;
   status: number;
-}
-
-export function getAuthToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("academy_token");
-}
-
-export function setAuthToken(token: string): void {
-  if (typeof window !== "undefined") {
-    localStorage.setItem("academy_token", token);
-  }
-}
-
-export function clearAuthToken(): void {
-  if (typeof window !== "undefined") {
-    localStorage.removeItem("academy_token");
-    localStorage.removeItem("academy_user");
-  }
+  data?: T;
+  message?: string;
+  errors?: Record<string, string[]>;
 }
 
 export async function apiRequest<T = any>(
   endpoint: string,
   options: RequestInit = {}
-): Promise<{ ok: boolean; status: number; data?: T; message?: string; errors?: Record<string, string[]> }> {
-  const token = getAuthToken();
+): Promise<ApiResponse<T>> {
+  const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+  const url = cleanEndpoint.startsWith("/api") ? cleanEndpoint : `/api${cleanEndpoint}`;
+
   const headers: Record<string, string> = {
     Accept: "application/json",
-    "Content-Type": "application/json",
     ...(options.headers as Record<string, string>),
   };
 
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
+  if (options.body && !(options.body instanceof FormData) && !headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
   }
-
-  const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
-  const url = `${API_BASE_URL}${cleanEndpoint}`;
 
   try {
     const res = await fetch(url, {
       ...options,
       headers,
+      credentials: "same-origin", // Automatically sends first-party academy_session HTTP-only cookie
     });
 
-    const contentType = res.headers.get("content-type");
+    const contentType = res.headers.get("content-type") || "";
     let json: any = null;
-    if (contentType && contentType.includes("application/json")) {
+    if (contentType.includes("application/json")) {
       json = await res.json();
+    } else {
+      const text = await res.text();
+      json = { message: text };
     }
 
     if (!res.ok) {
@@ -84,3 +75,28 @@ export async function apiRequest<T = any>(
     };
   }
 }
+
+/**
+ * Auth Client API methods.
+ */
+export const authClient = {
+  async login(email: string, password: string): Promise<ApiResponse<{ user: UserProfile }>> {
+    return apiRequest<{ user: UserProfile }>("/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+  },
+
+  async logout(): Promise<ApiResponse<void>> {
+    return apiRequest<void>("/auth/logout", {
+      method: "POST",
+    });
+  },
+
+  async getMe(): Promise<ApiResponse<{ user: UserProfile }>> {
+    return apiRequest<{ user: UserProfile }>("/auth/me", {
+      method: "GET",
+      cache: "no-store",
+    });
+  },
+};

@@ -5,7 +5,8 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { apiRequest, getAuthToken, setAuthToken } from "@/lib/api";
+import { apiRequest } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 
 interface RoundEnrollmentItem {
   uuid: string;
@@ -54,28 +55,10 @@ interface DashboardData {
 
 export default function StudentDashboardPage() {
   const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<DashboardData | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  // Auto-login fallback for seamless demo if no token is present
-  const loginAsDemoStudent = async () => {
-    setLoading(true);
-    const res = await apiRequest("/v1/auth/login", {
-      method: "POST",
-      body: JSON.stringify({
-        email: "student@academy.com",
-        password: "password123",
-      }),
-    });
-    if (res.ok && res.data?.token) {
-      setAuthToken(res.data.token);
-      loadDashboard();
-    } else {
-      setErrorMsg("يرجى تسجيل الدخول أولاً.");
-      setLoading(false);
-    }
-  };
 
   const loadDashboard = async () => {
     setLoading(true);
@@ -84,9 +67,8 @@ export default function StudentDashboardPage() {
     if (res.ok && res.data) {
       setData(res.data);
     } else {
-      // If 401 unauthenticated, attempt demo login for test environment
       if (res.status === 401) {
-        await loginAsDemoStudent();
+        router.push("/signin?redirect=/user/dashboard");
         return;
       }
       setErrorMsg(res.message || "تعذر تحميل بيانات لوحة المتابعة.");
@@ -95,12 +77,14 @@ export default function StudentDashboardPage() {
   };
 
   useEffect(() => {
-    if (!getAuthToken()) {
-      loginAsDemoStudent();
-    } else {
-      loadDashboard();
+    if (!authLoading) {
+      if (!user) {
+        router.push("/signin?redirect=/user/dashboard");
+      } else {
+        loadDashboard();
+      }
     }
-  }, []);
+  }, [user, authLoading]);
 
   return (
     <main className="main-wrapper" dir="rtl">

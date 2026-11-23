@@ -66,6 +66,23 @@ class AcademyApiController extends Controller
     }
 
     /**
+     * Invalidate current authentication token / session.
+     */
+    public function logout(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($user && $user->currentAccessToken()) {
+            $user->currentAccessToken()->delete();
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم تسجيل الخروج بنجاح وإلغاء الجلسة.',
+        ]);
+    }
+
+    /**
      * Student Academy Dashboard Data.
      */
     public function studentDashboard(Request $request, UserLifeCycleService $userService): JsonResponse

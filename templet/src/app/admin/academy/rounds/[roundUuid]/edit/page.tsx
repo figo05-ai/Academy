@@ -6,6 +6,7 @@ import Footer from "@/components/Footer";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 
 export default function EditRoundPage({
   params,
@@ -14,6 +15,7 @@ export default function EditRoundPage({
 }) {
   const { roundUuid } = use(params);
   const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -36,37 +38,55 @@ export default function EditRoundPage({
     round_number: 1,
   });
 
-  useEffect(() => {
-    async function loadRound() {
-      setLoading(true);
-      const res = await apiRequest(`/v1/admin/rounds/${roundUuid}`);
-      if (res.ok && res.data) {
-        const r = res.data.data || res.data;
-        const req = r.project_requirement;
-        setFormData({
-          title: r.title || "",
-          type: r.type || "online",
-          capacity: String(r.capacity || 25),
-          start_date: r.start_date ? r.start_date.slice(0, 16) : "",
-          end_date: r.end_date ? r.end_date.slice(0, 16) : "",
-          is_project_required: !!r.is_project_required,
-          project_title: req?.title || "",
-          project_description: req?.description || "",
-          required_images_count: String(req?.required_images_count || 4),
-          max_optional_images_count: String(req?.max_optional_images_count || 6),
-          max_resubmissions: String(req?.max_resubmissions || 2),
-          grace_period_ends_at: req?.grace_period_ends_at ? req.grace_period_ends_at.slice(0, 16) : "",
-          course_uuid: r.course?.uuid || "",
-          round_number: r.round_number || 1,
-        });
-      } else {
-        setErrorMsg(res.message || "تعذر تحميل بيانات الدفعة.");
-      }
+  const loadRound = async () => {
+    setLoading(true);
+    const res = await apiRequest(`/v1/admin/rounds/${roundUuid}`);
+    if (res.status === 403) {
+      setErrorMsg("عفواً، لا تملك صلاحية تعديل هذه الدفعة (403 Forbidden).");
       setLoading(false);
+      return;
     }
+    if (res.status === 401) {
+      router.push(`/signin?redirect=/admin/academy/rounds/${roundUuid}/edit`);
+      return;
+    }
+    if (res.ok && res.data) {
+      const r = res.data.data || res.data;
+      const req = r.project_requirement;
+      setFormData({
+        title: r.title || "",
+        type: r.type || "online",
+        capacity: String(r.capacity || 25),
+        start_date: r.start_date ? r.start_date.slice(0, 16) : "",
+        end_date: r.end_date ? r.end_date.slice(0, 16) : "",
+        is_project_required: !!r.is_project_required,
+        project_title: req?.title || "",
+        project_description: req?.description || "",
+        required_images_count: String(req?.required_images_count || 4),
+        max_optional_images_count: String(req?.max_optional_images_count || 6),
+        max_resubmissions: String(req?.max_resubmissions || 2),
+        grace_period_ends_at: req?.grace_period_ends_at ? req.grace_period_ends_at.slice(0, 16) : "",
+        course_uuid: r.course?.uuid || "",
+        round_number: r.round_number || 1,
+      });
+    } else {
+      setErrorMsg(res.message || "تعذر تحميل بيانات الدفعة.");
+    }
+    setLoading(false);
+  };
 
-    loadRound();
-  }, [roundUuid]);
+  useEffect(() => {
+    if (!authLoading) {
+      if (!user) {
+        router.push(`/signin?redirect=/admin/academy/rounds/${roundUuid}/edit`);
+      } else if (!user.is_admin) {
+        setLoading(false);
+        setErrorMsg("عفواً، لا تملك صلاحية المشرف للوصول إلى تعديل الدفعة (403 Forbidden).");
+      } else {
+        loadRound();
+      }
+    }
+  }, [roundUuid, user, authLoading]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,21 +95,23 @@ export default function EditRoundPage({
 
     const payload: any = {
       title: formData.title,
-      type: formData.type,
+      type: formData.type === "in_person" || formData.type === "hybrid" ? "online" : formData.type,
       capacity: parseInt(formData.capacity),
-      start_date: formData.start_date,
-      end_date: formData.end_date,
-      is_project_required: formData.is_project_required ? 1 : 0,
+      start_date: formData.start_date.replace("T", " "),
+      end_date: formData.end_date.replace("T", " "),
+      is_project_required: Boolean(formData.is_project_required),
     };
 
     if (formData.is_project_required) {
-      payload.project_title = formData.project_title;
-      payload.project_description = formData.project_description;
-      payload.required_images_count = parseInt(formData.required_images_count);
-      payload.max_optional_images_count = parseInt(formData.max_optional_images_count);
-      payload.max_resubmissions = parseInt(formData.max_resubmissions);
+      payload.project_requirements = {
+        title: formData.project_title || "مشروع التخرج النهائي",
+        description: formData.project_description || "",
+        required_images_count: parseInt(formData.required_images_count) || 4,
+        max_optional_images_count: parseInt(formData.max_optional_images_count) || 6,
+        max_resubmissions: parseInt(formData.max_resubmissions) || 2,
+      };
       if (formData.grace_period_ends_at) {
-        payload.grace_period_ends_at = formData.grace_period_ends_at;
+        payload.project_requirements.grace_period_ends_at = formData.grace_period_ends_at.replace("T", " ");
       }
     }
 

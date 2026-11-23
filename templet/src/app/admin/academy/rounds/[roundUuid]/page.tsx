@@ -4,7 +4,9 @@ import { useEffect, useState, use } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 
 interface RoundDetail {
   uuid: string;
@@ -77,6 +79,8 @@ export default function RoundHubPage({
   params: Promise<{ roundUuid: string }>;
 }) {
   const { roundUuid } = use(params);
+  const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [round, setRound] = useState<RoundDetail | null>(null);
@@ -86,6 +90,7 @@ export default function RoundHubPage({
   const [selectedStudentUuid, setSelectedStudentUuid] = useState<string>("");
   const [actionLoading, setActionLoading] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "danger"; text: string } | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // New link modal/form state
   const [showLinkModal, setShowLinkModal] = useState(false);
@@ -98,12 +103,24 @@ export default function RoundHubPage({
 
   const loadData = async () => {
     setLoading(true);
+    setErrorMsg(null);
     const [roundRes, linksRes, enrollRes, studentsRes] = await Promise.all([
       apiRequest<{ data: RoundDetail }>(`/v1/admin/rounds/${roundUuid}`),
       apiRequest<{ data: InvitationLinkItem[] }>(`/v1/admin/rounds/${roundUuid}/invitation-links`),
       apiRequest<{ data: EnrollmentItem[] }>(`/v1/admin/rounds/${roundUuid}/enrollments`),
       apiRequest<{ students: CandidateStudent[] }>("/v1/admin/students"),
     ]);
+
+    if (roundRes.status === 403) {
+      setErrorMsg("عفواً، ليس لديك صلاحية لإدارة هذه الدفعة (403 Forbidden).");
+      setLoading(false);
+      return;
+    }
+
+    if (roundRes.status === 401) {
+      router.push(`/signin?redirect=/admin/academy/rounds/${roundUuid}`);
+      return;
+    }
 
     if (roundRes.ok && roundRes.data) {
       setRound(roundRes.data.data || (roundRes.data as any));
@@ -121,8 +138,17 @@ export default function RoundHubPage({
   };
 
   useEffect(() => {
-    loadData();
-  }, [roundUuid]);
+    if (!authLoading) {
+      if (!user) {
+        router.push(`/signin?redirect=/admin/academy/rounds/${roundUuid}`);
+      } else if (!user.is_admin) {
+        setLoading(false);
+        setErrorMsg("عفواً، لا تملك صلاحية المشرف للوصول إلى إدارة الدفعة (403 Forbidden).");
+      } else {
+        loadData();
+      }
+    }
+  }, [roundUuid, user, authLoading]);
 
   // Lifecycle actions
   const handleLifecycle = async (action: "activate" | "close" | "reopen" | "archive" | "restore") => {
@@ -274,6 +300,15 @@ export default function RoundHubPage({
             <div className="card border-0 shadow-sm p-5 text-center rounded-4 mx-auto" style={{ maxWidth: "600px" }}>
               <div className="spinner-border text-success mx-auto mb-3" role="status"></div>
               <p className="text-muted small">جاري تحميل بيانات الدفعة ومحور الإدارة...</p>
+            </div>
+          ) : errorMsg && !round ? (
+            <div className="card border-0 shadow-sm p-5 text-center rounded-4 mx-auto" style={{ maxWidth: "600px" }}>
+              <i className="fa-solid fa-triangle-exclamation text-danger fs-1 mb-3"></i>
+              <h4 className="fw-bold text-danger mb-2">تعذر الوصول إلى الدفعة</h4>
+              <p className="text-muted small mb-4">{errorMsg}</p>
+              <Link href="/admin/academy" className="btn_1 mx-auto">
+                العودة للوحة الإدارة
+              </Link>
             </div>
           ) : round ? (
             <div>

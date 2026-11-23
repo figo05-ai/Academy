@@ -6,42 +6,31 @@ import Footer from "@/components/Footer";
 import Breadcrumb from "@/components/Breadcrumb";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { apiRequest, setAuthToken } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 
 function SignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get("redirect");
+  const { login } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleLogin = async (e?: React.FormEvent, customEmail?: string, customPassword?: string) => {
-    if (e) e.preventDefault();
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
     setLoading(true);
     setErrorMsg(null);
 
-    const loginEmail = customEmail || email;
-    const loginPassword = customPassword || password;
-
-    const res = await apiRequest("/v1/auth/login", {
-      method: "POST",
-      body: JSON.stringify({
-        email: loginEmail,
-        password: loginPassword,
-      }),
-    });
-
+    const res = await login(email, password);
     setLoading(false);
-    if (res.ok && res.data?.token) {
-      setAuthToken(res.data.token);
-      localStorage.setItem("academy_user", JSON.stringify(res.data.user));
 
+    if (res.ok && res.user) {
       if (redirectUrl) {
         router.push(redirectUrl);
-      } else if (res.data.user.is_admin) {
+      } else if (res.user.is_admin) {
         router.push("/admin/academy");
       } else {
         router.push("/user/dashboard");
@@ -90,7 +79,7 @@ function SignInForm() {
                       type="email"
                       required
                       className="form-control"
-                      placeholder="student@academy.com"
+                      placeholder="name@example.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                     />
@@ -123,27 +112,6 @@ function SignInForm() {
                       "تسجيل الدخول"
                     )}
                   </button>
-
-                  {/* Fast Test / Demo Credentials */}
-                  <div className="p-3 rounded-3 mb-3 text-center" style={{ backgroundColor: "var(--bg-alt)", border: "1px dashed var(--border-color)" }}>
-                    <div className="text-muted small fw-bold mb-2">حسابات تجريبية سريعة للمعاينة:</div>
-                    <div className="d-flex gap-2 justify-content-center">
-                      <button
-                        type="button"
-                        onClick={() => { setEmail("student@academy.com"); setPassword("password123"); handleLogin(undefined, "student@academy.com", "password123"); }}
-                        className="btn btn-sm btn-outline-success rounded-pill fw-bold"
-                      >
-                        طالب متدرب
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => { setEmail("admin@academy.com"); setPassword("password123"); handleLogin(undefined, "admin@academy.com", "password123"); }}
-                        className="btn btn-sm btn-outline-primary rounded-pill fw-bold"
-                      >
-                        مشرف عام
-                      </button>
-                    </div>
-                  </div>
 
                   <p className="text-center text-muted small mb-0">
                     ليس لديك حساب؟ <Link href="/signup" className="fw-bold text-success">إنشاء حساب جديد</Link>

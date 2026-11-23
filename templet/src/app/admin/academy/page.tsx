@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Link from "next/link";
-import { apiRequest, getAuthToken, setAuthToken } from "@/lib/api";
+import { useRouter } from "next/navigation";
+import { apiRequest } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 
 interface CourseItem {
   uuid: string;
@@ -28,28 +30,11 @@ interface AdminOverviewData {
 }
 
 export default function AdminAcademyOverviewPage() {
+  const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<AdminOverviewData | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  // Auto-login fallback for supervisor demo testing
-  const loginAsSupervisor = async () => {
-    setLoading(true);
-    const res = await apiRequest("/v1/auth/login", {
-      method: "POST",
-      body: JSON.stringify({
-        email: "admin@academy.com",
-        password: "password123",
-      }),
-    });
-    if (res.ok && res.data?.token) {
-      setAuthToken(res.data.token);
-      loadOverview();
-    } else {
-      setErrorMsg("يرجى تسجيل الدخول بحساب المشرف.");
-      setLoading(false);
-    }
-  };
 
   const loadOverview = async () => {
     setLoading(true);
@@ -58,8 +43,8 @@ export default function AdminAcademyOverviewPage() {
     if (res.ok && res.data) {
       setData(res.data);
     } else {
-      if (res.status === 401 || res.status === 403) {
-        await loginAsSupervisor();
+      if (res.status === 401) {
+        router.push("/signin?redirect=/admin/academy");
         return;
       }
       setErrorMsg(res.message || "تعذر تحميل بيانات لوحة الإدارة.");
@@ -68,8 +53,17 @@ export default function AdminAcademyOverviewPage() {
   };
 
   useEffect(() => {
-    loadOverview();
-  }, []);
+    if (!authLoading) {
+      if (!user) {
+        router.push("/signin?redirect=/admin/academy");
+      } else if (!user.is_admin) {
+        setLoading(false);
+        setErrorMsg("عفواً، لا تملك صلاحية المشرف للوصول إلى لوحة إدارة الأكاديمية (403 Forbidden).");
+      } else {
+        loadOverview();
+      }
+    }
+  }, [user, authLoading]);
 
   return (
     <main className="main-wrapper" dir="rtl">

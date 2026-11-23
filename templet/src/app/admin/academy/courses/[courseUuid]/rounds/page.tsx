@@ -4,7 +4,9 @@ import { useEffect, useState, use } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 
 interface RoundItem {
   uuid: string;
@@ -42,6 +44,8 @@ export default function CourseRoundsPage({
   params: Promise<{ courseUuid: string }>;
 }) {
   const { courseUuid } = use(params);
+  const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [course, setCourse] = useState<CourseDetails | null>(null);
@@ -50,13 +54,26 @@ export default function CourseRoundsPage({
   const [selectedAdminUuid, setSelectedAdminUuid] = useState<string>("");
   const [filter, setFilter] = useState<string>("all");
   const [message, setMessage] = useState<{ type: "success" | "danger"; text: string } | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const loadData = async () => {
     setLoading(true);
+    setErrorMsg(null);
     const [roundsRes, detailsRes] = await Promise.all([
       apiRequest<{ data: RoundItem[] }>(`/v1/admin/courses/${courseUuid}/rounds`),
       apiRequest<{ course: CourseDetails; candidate_admins: any[] }>(`/v1/admin/courses/${courseUuid}/details`),
     ]);
+
+    if (roundsRes.status === 403 || detailsRes.status === 403) {
+      setErrorMsg("عفواً، ليس لديك صلاحية لإدارة هذا الكورس (403 Forbidden).");
+      setLoading(false);
+      return;
+    }
+
+    if (roundsRes.status === 401 || detailsRes.status === 401) {
+      router.push(`/signin?redirect=/admin/academy/courses/${courseUuid}/rounds`);
+      return;
+    }
 
     if (roundsRes.ok && roundsRes.data) {
       setRounds(roundsRes.data.data || (roundsRes.data as any));
@@ -69,8 +86,17 @@ export default function CourseRoundsPage({
   };
 
   useEffect(() => {
-    loadData();
-  }, [courseUuid]);
+    if (!authLoading) {
+      if (!user) {
+        router.push(`/signin?redirect=/admin/academy/courses/${courseUuid}/rounds`);
+      } else if (!user.is_admin) {
+        setLoading(false);
+        setErrorMsg("عفواً، لا تملك صلاحية المشرف للوصول إلى إدارة الكورسات (403 Forbidden).");
+      } else {
+        loadData();
+      }
+    }
+  }, [courseUuid, user, authLoading]);
 
   const handleAssignAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -127,6 +153,15 @@ export default function CourseRoundsPage({
             <div className="card border-0 shadow-sm p-5 text-center rounded-4 mx-auto" style={{ maxWidth: "600px" }}>
               <div className="spinner-border text-success mx-auto mb-3" role="status"></div>
               <p className="text-muted small">جاري تحميل دفعات الكورس...</p>
+            </div>
+          ) : errorMsg && !course ? (
+            <div className="card border-0 shadow-sm p-5 text-center rounded-4 mx-auto" style={{ maxWidth: "600px" }}>
+              <i className="fa-solid fa-triangle-exclamation text-danger fs-1 mb-3"></i>
+              <h4 className="fw-bold text-danger mb-2">تعذر الوصول إلى الكورس</h4>
+              <p className="text-muted small mb-4">{errorMsg}</p>
+              <Link href="/admin/academy" className="btn_1 mx-auto">
+                العودة للوحة الإدارة
+              </Link>
             </div>
           ) : (
             <div>
