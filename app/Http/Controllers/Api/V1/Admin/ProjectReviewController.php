@@ -170,7 +170,7 @@ class ProjectReviewController extends Controller
                 ProjectSubmissionService::BUSINESS_TIMEZONE
             );
 
-            $submission = $this->submissionService->grantExtensionForStudent(
+            $enrollment = $this->submissionService->grantExtensionForStudent(
                 $request->user(),
                 $round,
                 $student,
@@ -178,9 +178,26 @@ class ProjectReviewController extends Controller
                 $request->validated('extension_reason')
             );
 
-            return (new StudentProjectSubmissionResource(
-                $submission->load(['round.course', 'user', 'extendedByAdmin'])
-            ))->response()->setStatusCode(200);
+            return response()->json([
+                'message' => 'Individual deadline extension granted successfully.',
+                'data' => [
+                    'enrollment_uuid' => $enrollment->uuid,
+                    'student' => [
+                        'uuid' => $student->uuid,
+                        'name' => $student->name,
+                    ],
+                    'round' => [
+                        'uuid' => $round->uuid,
+                        'round_number' => $round->round_number,
+                    ],
+                    'individual_deadline_extension' => $enrollment->individual_deadline_extension?->toIso8601String(),
+                    'extension_reason' => $enrollment->extension_reason,
+                    'extended_by_admin' => [
+                        'uuid' => $request->user()->uuid,
+                        'name' => $request->user()->name,
+                    ],
+                ],
+            ], 200);
         } catch (ValidationException $e) {
             return response()->json([
                 'message' => $e->getMessage(),

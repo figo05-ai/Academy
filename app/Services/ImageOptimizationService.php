@@ -48,25 +48,30 @@ class ImageOptimizationService
         // Read image with Intervention Image
         $image = $this->manager->decodePath($file->getRealPath());
 
-        // Max landscape resolution: 2560 x 1440 / 2560 max width, maintaining aspect ratio
-        if ($image->width() > 2560 || $image->height() > 2560) {
-            $image->scaleDown(width: 2560, height: 2560);
+        $optConfig = config('academy.projects.optimization', []);
+        $optimizationEnabled = $optConfig['enabled'] ?? true;
+        $maxDimension = (int) ($optConfig['max_dimension'] ?? 3840); // Configurable 4K UHD default
+        $quality = (int) ($optConfig['quality'] ?? 92);
+
+        // Scale down smoothly only if enabled and exceeding configurable max dimension
+        if ($optimizationEnabled && ($image->width() > $maxDimension || $image->height() > $maxDimension)) {
+            $image->scaleDown(width: $maxDimension, height: $maxDimension);
         }
 
         $width = $image->width();
         $height = $image->height();
 
-        // Encode preserving quality (88% quality is optimal balance for architecture renders)
+        // Encode preserving visual quality for landscape architecture details
         if ($extension === 'png') {
             $encoded = $image->encodeUsingFileExtension('png');
             $mimeType = 'image/png';
             $targetExt = 'png';
         } elseif ($extension === 'webp') {
-            $encoded = $image->encodeUsingFileExtension('webp');
+            $encoded = $image->encodeUsingFileExtension('webp', quality: $quality);
             $mimeType = 'image/webp';
             $targetExt = 'webp';
         } else {
-            $encoded = $image->encodeUsingFileExtension('jpg');
+            $encoded = $image->encodeUsingFileExtension('jpg', quality: $quality);
             $mimeType = 'image/jpeg';
             $targetExt = 'jpg';
         }

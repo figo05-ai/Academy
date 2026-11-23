@@ -250,8 +250,13 @@ class Round extends Model
 
         $now = $now ?? now();
 
-        // 1. Check individual student deadline extension
+        // 1. Check individual student deadline extension (on enrollment or existing submission)
         if ($student) {
+            $enrollment = $this->enrollments()->where('user_id', $student->id)->where('status', 'active')->first();
+            if ($enrollment && $enrollment->individual_deadline_extension && $now->lte($enrollment->individual_deadline_extension)) {
+                return true;
+            }
+
             $submission = $this->projectSubmissions()->where('user_id', $student->id)->first();
             if ($submission && $submission->individual_deadline_extension && $now->lte($submission->individual_deadline_extension)) {
                 return true;

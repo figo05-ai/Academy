@@ -19,6 +19,9 @@ class Certificate extends Model
             if (empty($certificate->issue_date)) {
                 $certificate->issue_date = now()->toDateString();
             }
+            if (empty($certificate->issuance_year)) {
+                $certificate->issuance_year = (int) ($certificate->issue_date ? \Carbon\Carbon::parse($certificate->issue_date)->format('Y') : now()->format('Y'));
+            }
         });
     }
 
@@ -236,7 +239,9 @@ class Certificate extends Model
     {
         $issuanceYear = $year ?? (int) now()->format('Y');
         $seq = CertificateSequence::getNextGlobalNumber();
-        $certNumber = sprintf('CERT-%04d-%06d', $issuanceYear, $seq);
+        $minDigits = config('academy.certificates.min_digits', 4);
+        $padded = str_pad((string) $seq, $minDigits, '0', STR_PAD_LEFT);
+        $certNumber = sprintf('%04d-%s', $issuanceYear, $padded);
 
         return [
             'certificate_number' => $certNumber,

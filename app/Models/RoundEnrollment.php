@@ -20,6 +20,9 @@ class RoundEnrollment extends Model
         'enrollment_type',
         'enrolled_by_admin_id',
         'status',
+        'individual_deadline_extension',
+        'extended_by_admin_id',
+        'extension_reason',
         'enrolled_at',
         'cancelled_at',
         'cancelled_by_admin_id',
@@ -29,6 +32,7 @@ class RoundEnrollment extends Model
     protected function casts(): array
     {
         return [
+            'individual_deadline_extension' => 'datetime',
             'enrolled_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
@@ -52,6 +56,11 @@ class RoundEnrollment extends Model
     public function enrolledByAdmin(): BelongsTo
     {
         return $this->belongsTo(User::class, 'enrolled_by_admin_id');
+    }
+
+    public function extendedByAdmin(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'extended_by_admin_id');
     }
 
     public function cancelledByAdmin(): BelongsTo

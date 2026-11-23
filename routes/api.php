@@ -139,13 +139,49 @@ Route::prefix('v1/admin')->middleware(['auth:sanctum,web', \App\Http\Middleware\
     Route::post('/submissions/{submission}/extend', [\App\Http\Controllers\Api\V1\Admin\ProjectReviewController::class, 'extend'])->name('api.v1.admin.submissions.extend');
     Route::post('/rounds/{round}/extend-student', [\App\Http\Controllers\Api\V1\Admin\ProjectReviewController::class, 'extendStudent'])->name('api.v1.admin.rounds.extend_student');
     Route::post('/submissions/{submission}/reopen', [\App\Http\Controllers\Api\V1\Admin\ProjectReviewController::class, 'reopen'])->name('api.v1.admin.submissions.reopen');
+
+    // Certificate Management & Issuance
+    Route::get('/rounds/{round}/certificate-requests', [\App\Http\Controllers\Api\V1\Admin\CertificateManagementController::class, 'listRequests'])->name('api.v1.admin.rounds.cert_requests.index');
+    Route::post('/rounds/{round}/certificates/manual-eligibility', [\App\Http\Controllers\Api\V1\Admin\CertificateManagementController::class, 'manualEligibility'])->name('api.v1.admin.rounds.cert_manual_eligibility');
+    Route::post('/rounds/{round}/certificates/exceptions', [\App\Http\Controllers\Api\V1\Admin\CertificateManagementController::class, 'grantException'])->name('api.v1.admin.rounds.cert_exceptions');
+    Route::post('/certificate-requests/{certRequest}/issue', [\App\Http\Controllers\Api\V1\Admin\CertificateManagementController::class, 'issue'])->name('api.v1.admin.cert_requests.issue');
+    Route::post('/certificates/historical/import', [\App\Http\Controllers\Api\V1\Admin\CertificateManagementController::class, 'importHistorical'])->name('api.v1.admin.certificates.historical.import');
+    Route::get('/certificates/claims', [\App\Http\Controllers\Api\V1\Admin\CertificateManagementController::class, 'listClaims'])->name('api.v1.admin.certificates.claims.index');
+    Route::post('/certificates/{certificate}/claims/review', [\App\Http\Controllers\Api\V1\Admin\CertificateManagementController::class, 'reviewClaim'])->name('api.v1.admin.certificates.claims.review');
+    Route::post('/certificates/{certificate}/reopen-download', [\App\Http\Controllers\Api\V1\Admin\CertificateManagementController::class, 'reopenDownload'])->name('api.v1.admin.certificates.reopen_download');
+    Route::post('/users/{student}/correct-english-name', [\App\Http\Controllers\Api\V1\Admin\CertificateManagementController::class, 'correctEnglishName'])->name('api.v1.admin.users.correct_english_name');
+    Route::post('/certificates/{certificate}/regenerate-pdf', [\App\Http\Controllers\Api\V1\Admin\CertificateManagementController::class, 'regeneratePdf'])->name('api.v1.admin.certificates.regenerate_pdf');
+
+    // Certificate PDF Templates
+    Route::get('/courses/{course}/certificate-templates', [\App\Http\Controllers\Api\V1\Admin\CertificateTemplateController::class, 'index'])->name('api.v1.admin.courses.cert_templates.index');
+    Route::post('/courses/{course}/certificate-templates', [\App\Http\Controllers\Api\V1\Admin\CertificateTemplateController::class, 'store'])->name('api.v1.admin.courses.cert_templates.store');
+    Route::get('/certificate-templates/{template}', [\App\Http\Controllers\Api\V1\Admin\CertificateTemplateController::class, 'show'])->name('api.v1.admin.cert_templates.show');
+    Route::post('/courses/{course}/certificate-templates/{template}/set-default', [\App\Http\Controllers\Api\V1\Admin\CertificateTemplateController::class, 'setDefault'])->name('api.v1.admin.courses.cert_templates.set_default');
+
+    // Course Questionnaires
+    Route::get('/courses/{course}/questionnaires', [\App\Http\Controllers\Api\V1\Admin\AdminQuestionnaireController::class, 'index'])->name('api.v1.admin.courses.questionnaires.index');
+    Route::post('/courses/{course}/questionnaires', [\App\Http\Controllers\Api\V1\Admin\AdminQuestionnaireController::class, 'store'])->name('api.v1.admin.courses.questionnaires.store');
+    Route::get('/courses/{course}/questionnaires/stats', [\App\Http\Controllers\Api\V1\Admin\AdminQuestionnaireController::class, 'stats'])->name('api.v1.admin.courses.questionnaires.stats');
 });
 
-// Student Graduation Project Submission Routes
+// Student Protected Routes
 Route::prefix('v1')->middleware('auth:sanctum,web')->group(function () {
     Route::post('/rounds/{round}/projects', [\App\Http\Controllers\Api\V1\Student\ProjectSubmissionController::class, 'store'])->name('api.v1.student.projects.store');
     Route::get('/submissions/{submission}', [\App\Http\Controllers\Api\V1\Student\ProjectSubmissionController::class, 'show'])->name('api.v1.student.submissions.show');
+
+    // Student Certificates & Questionnaires
+    Route::get('/student/certificates', [\App\Http\Controllers\Api\V1\Student\StudentCertificateController::class, 'index'])->name('api.v1.student.certificates.index');
+    Route::get('/student/certificates/{certificate}', [\App\Http\Controllers\Api\V1\Student\StudentCertificateController::class, 'show'])->name('api.v1.student.certificates.show');
+    Route::post('/student/certificates/english-name', [\App\Http\Controllers\Api\V1\Student\StudentCertificateController::class, 'submitEnglishName'])->name('api.v1.student.certificates.english_name');
+    Route::post('/student/certificates/{certificate}/claim', [\App\Http\Controllers\Api\V1\Student\StudentCertificateController::class, 'submitClaim'])->name('api.v1.student.certificates.claim');
+    Route::post('/student/certificates/{certificate}/request-download', [\App\Http\Controllers\Api\V1\Student\StudentCertificateController::class, 'requestDownload'])->name('api.v1.student.certificates.request_download');
+    Route::get('/student/certificates/{certificate}/questionnaire', [\App\Http\Controllers\Api\V1\Student\QuestionnaireController::class, 'getQuestions'])->name('api.v1.student.certificates.questionnaire.questions');
+    Route::post('/student/certificates/{certificate}/questionnaire', [\App\Http\Controllers\Api\V1\Student\QuestionnaireController::class, 'submit'])->name('api.v1.student.certificates.questionnaire.submit');
 });
+
+// Public Verification & Direct Token Download Routes
+Route::get('v1/certificates/verify/{uuid}', [\App\Http\Controllers\Api\V1\PublicCertificateController::class, 'verify'])->name('api.v1.certificates.verify');
+Route::get('v1/certificates/{certificateUuid}/download', [\App\Http\Controllers\Api\V1\Student\StudentCertificateController::class, 'download'])->name('api.v1.certificates.download');
 
 // Public / Protected Project File Assets View
 Route::get('v1/projects/files/{fileUuid}', [\App\Http\Controllers\Api\V1\ProjectFileController::class, 'view'])->name('api.v1.projects.files.view');

@@ -23,5 +23,6 @@ class AppServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Gate::policy(\App\Models\RoundInvitationLink::class, \App\Policies\RoundInvitationLinkPolicy::class);
         \Illuminate\Support\Facades\Gate::policy(\App\Models\RoundEnrollment::class, \App\Policies\RoundEnrollmentPolicy::class);
         \Illuminate\Support\Facades\Gate::policy(\App\Models\StudentProjectSubmission::class, \App\Policies\StudentProjectSubmissionPolicy::class);
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\Certificate::class, \App\Policies\CertificatePolicy::class);
     }
 }

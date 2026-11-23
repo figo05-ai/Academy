@@ -309,6 +309,8 @@ class GraduationProjectTest extends TestCase
             'extension_reason' => 'Medical emergency granted by course supervisor.',
         ]);
         $extResponse->assertStatus(200);
+        // CRITICAL CHECK: Verify no student draft or submission record exists before actual submission
+        $this->assertDatabaseCount('student_project_submissions', 0);
 
         // Student submits project using extension
         $response = $this->actingAs($this->student1)->postJson("/api/v1/rounds/{$this->roundA->uuid}/projects", [

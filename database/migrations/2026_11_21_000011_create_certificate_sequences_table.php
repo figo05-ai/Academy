@@ -16,6 +16,12 @@ return new class extends Migration
             $table->unsignedBigInteger('last_number')->default(0);
             $table->timestamp('updated_at')->useCurrent();
         });
+
+        DB::table('certificate_sequences')->insertOrIgnore([
+            'sequence_key' => 'global',
+            'last_number' => 0,
+            'updated_at' => now(),
+        ]);
     }
 
     /**

@@ -1404,14 +1404,14 @@ class V1DatabaseFoundationTest extends TestCase
         // 4. Generate next certificate for current year (e.g. 2026)
         $cert2026Data = Certificate::generateNextCertificateNumber(2026);
         $this->assertEquals(151, $cert2026Data['numeric_sequence']);
-        $this->assertEquals('CERT-2026-000151', $cert2026Data['certificate_number']);
+        $this->assertEquals('2026-0151', $cert2026Data['certificate_number']);
         $this->assertEquals(2026, $cert2026Data['issuance_year']);
 
         // 5. Generate next certificate across new calendar year (2027)
         $cert2027Data = Certificate::generateNextCertificateNumber(2027);
         // Counter does NOT reset to 1; it increments monotonically to 152
         $this->assertEquals(152, $cert2027Data['numeric_sequence']);
-        $this->assertEquals('CERT-2027-000152', $cert2027Data['certificate_number']);
+        $this->assertEquals('2027-0152', $cert2027Data['certificate_number']);
         $this->assertEquals(2027, $cert2027Data['issuance_year']);
 
         // Verify historical record is still unchanged

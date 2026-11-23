@@ -1,0 +1,292 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Admin;
+
+use App\Http\Requests\V1\CertificateExceptionRequest;
+use App\Http\Requests\V1\ImportHistoricalCertificateRequest;
+use App\Http\Requests\V1\ManualCertificateEligibilityRequest;
+use App\Http\Requests\V1\ReopenCertificateDownloadRequest;
+use App\Http\Requests\V1\ReviewHistoricalClaimRequest;
+use App\Http\Resources\V1\CertificateRequestResource;
+use App\Http\Resources\V1\CertificateResource;
+use App\Jobs\GenerateCertificatePdfJob;
+use App\Models\Certificate;
+use App\Models\CertificateRequest;
+use App\Models\Round;
+use App\Models\RoundEnrollment;
+use App\Models\User;
+use App\Services\CertificateDownloadService;
+use App\Services\CertificateIssuanceService;
+use Carbon\Carbon;
+use Exception;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
+
+class CertificateManagementController extends Controller
+{
+    public function __construct(
+        protected CertificateIssuanceService $issuanceService,
+        protected CertificateDownloadService $downloadService
+    ) {}
+
+    /**
+     * List certificate requests for a round.
+     */
+    public function listRequests(Round $round): AnonymousResourceCollection
+    {
+        if (! auth()->user()->canManageCourse($round->course_id)) {
+            abort(403, 'Unauthorized access to course.');
+        }
+
+        $requests = CertificateRequest::where('round_id', $round->id)
+            ->with(['user', 'round.course'])
+            ->latest()
+            ->get();
+
+        return CertificateRequestResource::collection($requests);
+    }
+
+    /**
+     * Course Admin manually selects an eligible student in a no-project round.
+     */
+    public function manualEligibility(ManualCertificateEligibilityRequest $request, Round $round): JsonResponse
+    {
+        $enrollment = RoundEnrollment::findByUuid($request->validated('enrollment_uuid'))->firstOrFail();
+
+        try {
+            $certRequest = $this->issuanceService->manualEligibility(
+                $request->user(),
+                $enrollment,
+                $request->validated('notes')
+            );
+
+            return (new CertificateRequestResource($certRequest->load(['user', 'round.course'])))
+                ->response()
+                ->setStatusCode(201);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * Admin grants a manual certificate issuance exception with audit logging.
+     */
+    public function grantException(CertificateExceptionRequest $request, Round $round): JsonResponse
+    {
+        $enrollment = RoundEnrollment::findByUuid($request->validated('enrollment_uuid'))->firstOrFail();
+
+        try {
+            $certRequest = $this->issuanceService->grantException(
+                $request->user(),
+                $enrollment,
+                $request->validated('exception_reason'),
+                $request->validated('notes')
+            );
+
+            return (new CertificateRequestResource($certRequest->load(['user', 'round.course'])))
+                ->response()
+                ->setStatusCode(200);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * Issue certificate for an approved request.
+     */
+    public function issue(CertificateRequest $certRequest): JsonResponse
+    {
+        if (! auth()->user()->canManageCourse($certRequest->round->course_id)) {
+            abort(403, 'Unauthorized access to course.');
+        }
+
+        try {
+            $certificate = $this->issuanceService->issueCertificateForRequest($certRequest);
+
+            return (new CertificateResource($certificate->load(['course', 'round', 'user'])))
+                ->response()
+                ->setStatusCode(200);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * Import a historical certificate.
+     */
+    public function importHistorical(ImportHistoricalCertificateRequest $request): JsonResponse
+    {
+        try {
+            $certificate = $this->issuanceService->importHistoricalCertificate(
+                $request->user(),
+                $request->validated(),
+                $request->file('pdf_file')
+            );
+
+            return (new CertificateResource($certificate))->response()->setStatusCode(201);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * List historical ownership claims.
+     */
+    public function listClaims(): AnonymousResourceCollection
+    {
+        $user = auth()->user();
+
+        $query = Certificate::where('is_historical', true)
+            ->whereIn('claim_status', ['pending_approval', 'approved', 'rejected'])
+            ->with(['course', 'claimedByUser', 'claimReviewedByAdmin'])
+            ->latest('claim_requested_at');
+
+        if (! $user->isSupervisor()) {
+            $assignedIds = $user->assignedCourses()->pluck('courses.id');
+            $query->whereIn('course_id', $assignedIds);
+        }
+
+        return CertificateResource::collection($query->get());
+    }
+
+    /**
+     * Review historical ownership claim.
+     */
+    public function reviewClaim(ReviewHistoricalClaimRequest $request, Certificate $certificate): JsonResponse
+    {
+        Gate::authorize('reviewClaim', $certificate);
+
+        try {
+            $reviewed = $this->issuanceService->reviewHistoricalClaim(
+                $request->user(),
+                $certificate,
+                $request->validated('decision'),
+                $request->validated('rejection_reason'),
+                $request->validated('admin_notes')
+            );
+
+            return (new CertificateResource($reviewed))->response()->setStatusCode(200);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * Reopen a certificate download entitlement with a chosen expiration date.
+     */
+    public function reopenDownload(ReopenCertificateDownloadRequest $request, Certificate $certificate): JsonResponse
+    {
+        Gate::authorize('reopenDownload', $certificate);
+
+        try {
+            $expiresAt = Carbon::parse($request->validated('expires_at'));
+            $grant = $this->downloadService->reopenDownload(
+                $request->user(),
+                $certificate,
+                $expiresAt,
+                $request->validated('reason')
+            );
+
+            return response()->json([
+                'message' => 'Certificate download entitlement successfully reopened.',
+                'data' => [
+                    'grant_uuid' => $grant->uuid,
+                    'certificate_uuid' => $certificate->uuid,
+                    'expires_at' => $grant->expires_at?->toIso8601String(),
+                    'is_perpetual' => false,
+                    'max_downloads' => $grant->max_downloads,
+                ],
+            ], 200);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * Only Global Supervisor may correct a locked official English name.
+     */
+    public function correctEnglishName(Request $request, User $student): JsonResponse
+    {
+        Gate::authorize('correctEnglishName', Certificate::class);
+
+        $request->validate([
+            'official_english_name' => 'required|string|min:3|max:255',
+            'reason' => 'required|string|max:500',
+        ]);
+
+        try {
+            $student->updateOfficialEnglishNameBySupervisor(
+                $request->user(),
+                $request->input('official_english_name'),
+                $request->input('reason')
+            );
+
+            return response()->json([
+                'message' => 'Official English name has been corrected by Global Supervisor.',
+                'data' => [
+                    'student_uuid' => $student->uuid,
+                    'official_english_name' => $student->official_english_name,
+                ],
+            ], 200);
+        } catch (Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * Regenerate certificate PDF using original template version and layout snapshot.
+     */
+    public function regeneratePdf(Certificate $certificate): JsonResponse
+    {
+        if ($certificate->course_id && ! auth()->user()->canManageCourse($certificate->course_id)) {
+            abort(403, 'Unauthorized access to course.');
+        }
+
+        if ($certificate->is_historical && ! $certificate->pdf_storage_path) {
+            return response()->json([
+                'message' => 'Historical certificates without an original uploaded PDF cannot be regenerated.',
+            ], 422);
+        }
+
+        GenerateCertificatePdfJob::dispatch($certificate, true);
+
+        return response()->json([
+            'message' => 'Certificate PDF regeneration queued successfully.',
+            'certificate_number' => $certificate->certificate_number,
+        ], 200);
+    }
+}

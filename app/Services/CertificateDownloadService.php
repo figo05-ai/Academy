@@ -1,0 +1,211 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\AuditLog;
+use App\Models\Certificate;
+use App\Models\CertificateDownloadGrant;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
+
+class CertificateDownloadService
+{
+    /**
+     * Public verification for certificate QR code scanning by UUID.
+     * Inactive or missing certificates return strictly: "No Valid Certificate Found".
+     */
+    public function getPublicVerification(string $uuid): array
+    {
+        $certificate = Certificate::where('uuid', $uuid)->first();
+
+        if (! $certificate || ! $certificate->is_active) {
+            abort(404, 'No Valid Certificate Found');
+        }
+
+        return [
+            'is_verified' => true,
+            'certificate_number' => $certificate->certificate_number,
+            'student_name_english' => $certificate->student_name_english,
+            'student_name_arabic' => $certificate->student_name_arabic,
+            'course_title' => $certificate->course_title,
+            'round_title' => $certificate->round_title,
+            'issue_date' => $certificate->issue_date?->toDateString(),
+            'issuance_year' => $certificate->issuance_year,
+            'is_historical' => $certificate->is_historical,
+        ];
+    }
+
+    /**
+     * Request an active download URL for an owned certificate.
+     * Enforces mandatory course evaluation before first download consumption,
+     * validates perpetual or non-expired grants, and returns a short-lived download URL.
+     */
+    public function generateDownloadUrl(User $student, Certificate $certificate): array
+    {
+        if ($certificate->user_id !== $student->id) {
+            throw new \Illuminate\Auth\Access\AuthorizationException('You do not own this certificate.');
+        }
+
+        if (! $certificate->is_active) {
+            throw ValidationException::withMessages([
+                'certificate' => 'Certificate is deactivated.',
+            ]);
+        }
+
+        if (! $certificate->pdf_storage_path) {
+            throw ValidationException::withMessages([
+                'pdf' => 'Certificate PDF is not yet available for download.',
+            ]);
+        }
+
+        // MANDATORY: Course questionnaire must be completed before certificate download
+        if (! $certificate->is_historical && ! $certificate->questionnaireSubmission()->exists()) {
+            throw ValidationException::withMessages([
+                'evaluation' => 'Course evaluation questionnaire must be completed before downloading the certificate.',
+            ]);
+        }
+
+        // Find active download grant (perpetual or unexpired, unused)
+        $now = now();
+        $grant = $certificate->downloadGrants()
+            ->where('user_id', $student->id)
+            ->where('is_used', false)
+            ->where(function ($query) use ($now) {
+                $query->where('is_perpetual', true)
+                    ->orWhere('expires_at', '>', $now);
+            })
+            ->latest()
+            ->first();
+
+        if (! $grant) {
+            throw ValidationException::withMessages([
+                'grant' => 'No active download entitlement found. You have already consumed your download entitlement, or it has expired. Please contact an administrator.',
+            ]);
+        }
+
+        // Generate short-lived random token
+        $rawToken = Str::random(48);
+        $grant->update([
+            'token_hash' => hash('sha256', $rawToken),
+        ]);
+
+        $downloadUrl = url("/api/v1/certificates/{$certificate->uuid}/download?token={$rawToken}");
+
+        return [
+            'download_url' => $downloadUrl,
+            'grant_uuid' => $grant->uuid,
+            'is_perpetual' => $grant->is_perpetual,
+            'expires_at' => $grant->expires_at?->toIso8601String(),
+        ];
+    }
+
+    /**
+     * Stream the certificate PDF from private storage upon valid token presentation.
+     * Enforces atomic single-use consumption and concurrency protection.
+     */
+    public function streamPdf(string $certificateUuid, string $rawToken, Request $request): Response
+    {
+        $certificate = Certificate::where('uuid', $certificateUuid)->firstOrFail();
+
+        if (! $certificate->is_active) {
+            abort(404, 'No Valid Certificate Found');
+        }
+
+        $tokenHash = hash('sha256', $rawToken);
+
+        // Atomic consumption with row lock
+        $grant = DB::transaction(function () use ($certificate, $tokenHash, $request) {
+            $grant = CertificateDownloadGrant::where('certificate_id', $certificate->id)
+                ->where('token_hash', $tokenHash)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $grant) {
+                abort(403, 'Invalid or expired download token.');
+            }
+
+            if ($grant->is_used) {
+                abort(403, 'Download entitlement has already been consumed.');
+            }
+
+            if (! $grant->is_perpetual && $grant->expires_at && now()->gt($grant->expires_at)) {
+                abort(403, 'Download entitlement has expired.');
+            }
+
+            $grant->update([
+                'status' => 'completed',
+                'is_used' => true,
+                'download_count' => $grant->download_count + 1,
+                'completed_at' => now(),
+                'first_downloaded_at' => $grant->first_downloaded_at ?? now(),
+                'last_downloaded_at' => now(),
+                'last_download_ip' => $request->ip(),
+                'last_download_user_agent' => $request->userAgent(),
+            ]);
+
+            return $grant;
+        });
+
+        $disk = Storage::disk($certificate->pdf_storage_disk);
+        if (! $disk->exists($certificate->pdf_storage_path)) {
+            abort(404, 'Certificate file not found in storage.');
+        }
+
+        $fileName = "Certificate_{$certificate->certificate_number}.pdf";
+
+        return $disk->response($certificate->pdf_storage_path, $fileName, [
+            'Content-Type' => 'application/pdf',
+            'Cache-Control' => 'private, no-cache, must-revalidate',
+        ]);
+    }
+
+    /**
+     * Reopen a certificate download entitlement with a selected expiration date (Course Admin / Supervisor).
+     */
+    public function reopenDownload(
+        User $admin,
+        Certificate $certificate,
+        Carbon $expiresAt,
+        ?string $reason = null
+    ): CertificateDownloadGrant {
+        if ($certificate->course_id && ! $admin->canManageCourse($certificate->course_id)) {
+            throw new \Illuminate\Auth\Access\AuthorizationException('Unauthorized course administration.');
+        }
+
+        if ($expiresAt->lte(now())) {
+            throw ValidationException::withMessages([
+                'expires_at' => 'Expiration datetime must be in the future.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($admin, $certificate, $expiresAt, $reason) {
+            $grant = CertificateDownloadGrant::create([
+                'certificate_id' => $certificate->id,
+                'user_id' => $certificate->user_id,
+                'token_hash' => hash('sha256', Str::random(40)),
+                'grant_type' => 'admin_reopened',
+                'granted_by_admin_id' => $admin->id,
+                'max_downloads' => 1,
+                'download_count' => 0,
+                'is_used' => false,
+                'is_perpetual' => false,
+                'expires_at' => $expiresAt,
+                'status' => 'granted',
+            ]);
+
+            AuditLog::record($admin, 'certificate_download_reopened', $certificate, null, [
+                'grant_uuid' => $grant->uuid,
+                'expires_at' => $expiresAt->toIso8601String(),
+                'reason' => $reason,
+            ]);
+
+            return $grant;
+        });
+    }
+}

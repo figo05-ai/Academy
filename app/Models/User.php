@@ -27,7 +27,19 @@ use Laravel\Sanctum\HasApiTokens;
  * @property-read \App\Models\AutocadLicense|null $autocadLicense
  * @property-read object{is_completed?: bool, status?: string}|null $pivot
  */
-#[Fillable(['uuid', 'name', 'email', 'password', 'is_admin', 'is_active', 'google_id', 'official_english_name'])]
+#[Fillable([
+    'uuid',
+    'name',
+    'email',
+    'password',
+    'is_admin',
+    'is_active',
+    'google_id',
+    'official_english_name',
+    'is_english_name_locked',
+    'english_name_locked_at',
+    'english_name_locked_by_admin_id',
+])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -46,6 +58,8 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_admin' => 'boolean',
             'is_active' => 'boolean',
+            'is_english_name_locked' => 'boolean',
+            'english_name_locked_at' => 'datetime',
         ];
     }
 
@@ -170,5 +184,43 @@ class User extends Authenticatable
         }
 
         return null;
+    }
+
+    /**
+     * Lock the student's official English name upon first certificate request.
+     */
+    public function lockOfficialEnglishName(string $englishName): void
+    {
+        $this->update([
+            'official_english_name' => trim($englishName),
+            'is_english_name_locked' => true,
+            'english_name_locked_at' => now(),
+        ]);
+    }
+
+    /**
+     * Only Global Supervisor may correct a locked official English name.
+     */
+    public function updateOfficialEnglishNameBySupervisor(User $supervisor, string $englishName, ?string $reason = null): void
+    {
+        if (! $supervisor->isSupervisor()) {
+            throw new \Illuminate\Auth\Access\AuthorizationException('Only the Global Supervisor may correct a locked official English name.');
+        }
+
+        $oldName = $this->official_english_name;
+
+        $this->update([
+            'official_english_name' => trim($englishName),
+            'is_english_name_locked' => true,
+            'english_name_locked_at' => now(),
+            'english_name_locked_by_admin_id' => $supervisor->id,
+        ]);
+
+        AuditLog::record($supervisor, 'official_english_name_corrected', $this, [
+            'official_english_name' => $oldName,
+        ], [
+            'official_english_name' => trim($englishName),
+            'reason' => $reason,
+        ]);
     }
 }

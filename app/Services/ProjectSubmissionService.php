@@ -94,7 +94,7 @@ class ProjectSubmissionService
         }
 
         // Execute submission atomically with row locks
-        return DB::transaction(function () use ($student, $round, $requirement, $data, $uploadedFiles, $fileCount) {
+        return DB::transaction(function () use ($student, $round, $enrollment, $requirement, $data, $uploadedFiles, $fileCount) {
             $submission = StudentProjectSubmission::where('round_id', $round->id)
                 ->where('user_id', $student->id)
                 ->lockForUpdate()
@@ -145,6 +145,9 @@ class ProjectSubmissionService
                     'status' => 'submitted',
                     'current_revision_number' => 1,
                     'is_published_to_works' => false,
+                    'individual_deadline_extension' => $enrollment->individual_deadline_extension,
+                    'extended_by_admin_id' => $enrollment->extended_by_admin_id,
+                    'extension_reason' => $enrollment->extension_reason,
                     'first_submitted_at' => now(),
                     'last_submitted_at' => now(),
                 ]);
@@ -276,6 +279,11 @@ class ProjectSubmissionService
                 ]);
             }
 
+            // Automatic certificate eligibility trigger for project-required rounds
+            if (in_array($decision, ['approve_and_publish', 'approve_only']) && $submission->round->is_project_required) {
+                app(\App\Services\CertificateIssuanceService::class)->handleProjectApproval($submission);
+            }
+
             ProjectReviewLog::create([
                 'submission_id' => $submission->id,
                 'revision_id' => $latestRevision->id,
@@ -330,6 +338,7 @@ class ProjectSubmissionService
 
     /**
      * Grant an individual deadline extension for an enrolled student by student and round.
+     * Persists on RoundEnrollment directly, without creating any preliminary student submission drafts.
      */
     public function grantExtensionForStudent(
         User $admin,
@@ -337,7 +346,7 @@ class ProjectSubmissionService
         User $student,
         Carbon $extendedDeadlineAt,
         ?string $reason = null
-    ): StudentProjectSubmission {
+    ): RoundEnrollment {
         // Ensure student has active enrollment in the round
         $enrollment = RoundEnrollment::where('round_id', $round->id)
             ->where('user_id', $student->id)
@@ -349,33 +358,37 @@ class ProjectSubmissionService
             ]);
         }
 
-        return DB::transaction(function () use ($admin, $round, $student, $extendedDeadlineAt, $reason) {
+        return DB::transaction(function () use ($admin, $round, $student, $enrollment, $extendedDeadlineAt, $reason) {
+            $enrollment = RoundEnrollment::where('id', $enrollment->id)->lockForUpdate()->first();
+            $oldDeadline = $enrollment->individual_deadline_extension;
+
+            $enrollment->update([
+                'individual_deadline_extension' => $extendedDeadlineAt,
+                'extended_by_admin_id' => $admin->id,
+                'extension_reason' => $reason,
+            ]);
+
+            AuditLog::record($admin, 'enrollment_deadline_extended', $enrollment, [
+                'individual_deadline_extension' => $oldDeadline,
+            ], [
+                'individual_deadline_extension' => $extendedDeadlineAt->toIso8601String(),
+                'extension_reason' => $reason,
+            ]);
+
+            // If a project submission already exists, sync it as well
             $submission = StudentProjectSubmission::where('round_id', $round->id)
                 ->where('user_id', $student->id)
-                ->lockForUpdate()
                 ->first();
 
-            if (! $submission) {
-                $submission = StudentProjectSubmission::create([
-                    'round_id' => $round->id,
-                    'user_id' => $student->id,
-                    'status' => 'rejected', // Allows immediate initial submission
-                    'current_revision_number' => 0,
-                    'is_published_to_works' => false,
+            if ($submission) {
+                $submission->update([
                     'individual_deadline_extension' => $extendedDeadlineAt,
                     'extended_by_admin_id' => $admin->id,
                     'extension_reason' => $reason,
                 ]);
-
-                AuditLog::record($admin, 'submission_deadline_extended', $submission, null, [
-                    'individual_deadline_extension' => $extendedDeadlineAt->toIso8601String(),
-                    'extension_reason' => $reason,
-                ]);
-
-                return $submission;
             }
 
-            return $this->grantIndividualExtension($admin, $submission, $extendedDeadlineAt, $reason);
+            return $enrollment;
         });
     }
 
