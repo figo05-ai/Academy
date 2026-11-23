@@ -1,0 +1,59 @@
+import type { Metadata } from "next";
+import { Lexend, Inter, Cairo } from "next/font/google";
+import "./globals.css";
+
+const lexend = Lexend({
+  subsets: ["latin"],
+  variable: "--font-lexend",
+  weight: ["300", "400", "500", "600", "700", "800"],
+  display: "swap",
+});
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  weight: ["300", "400", "500", "600", "700"],
+  display: "swap",
+});
+
+const cairo = Cairo({
+  subsets: ["arabic", "latin"],
+  variable: "--font-cairo",
+  weight: ["300", "400", "500", "600", "700", "800"],
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: "المكتب الفني لأعمال اللاندسكيب — المنصة التعليمية",
+  description:
+    "المنصة الرسمية للمكتب الفني لأعمال اللاندسكيب — دورات وبرامج هندسية احترافية في اللاندسكيب وشبكات الري.",
+  icons: {
+    icon: [
+      { url: "/images/fav-icon.png", type: "image/png" },
+      { url: "/favicon.ico" },
+    ],
+    shortcut: "/images/fav-icon.png",
+    apple: "/images/fav-icon.png",
+  },
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html lang="ar" dir="rtl" className={`${cairo.variable} ${lexend.variable} ${inter.variable}`}>
+      <head>
+        <link rel="stylesheet" href="/css/bootstrap.rtl.min.css" />
+        <link rel="stylesheet" href="/css/all.min.css" />
+        <link rel="stylesheet" href="/css/themify-icons.css" />
+        <link rel="stylesheet" href="/css/style.css" />
+        <link rel="stylesheet" href="/css/responsive.css" />
+      </head>
+      <body className={cairo.className}>
+        {children}
+      </body>
+    </html>
+  );
+}
