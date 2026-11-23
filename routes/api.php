@@ -166,6 +166,7 @@ Route::prefix('v1/admin')->middleware(['auth:sanctum,web', \App\Http\Middleware\
 
 // Student Protected Routes
 Route::prefix('v1')->middleware('auth:sanctum,web')->group(function () {
+    Route::get('/rounds/{round}/project', [\App\Http\Controllers\Api\V1\Student\ProjectSubmissionController::class, 'showByRound'])->name('api.v1.student.projects.show_by_round');
     Route::post('/rounds/{round}/projects', [\App\Http\Controllers\Api\V1\Student\ProjectSubmissionController::class, 'store'])->name('api.v1.student.projects.store');
     Route::get('/submissions/{submission}', [\App\Http\Controllers\Api\V1\Student\ProjectSubmissionController::class, 'show'])->name('api.v1.student.submissions.show');
 
@@ -185,6 +186,9 @@ Route::get('v1/certificates/{certificateUuid}/download', [\App\Http\Controllers\
 
 // Public / Protected Project File Assets View
 Route::get('v1/projects/files/{fileUuid}', [\App\Http\Controllers\Api\V1\ProjectFileController::class, 'view'])->name('api.v1.projects.files.view');
+
+// Public Showcase Gallery of Approved Projects
+Route::get('v1/gallery/projects', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'publicGallery'])->name('api.v1.gallery.projects');
 
 // Next.js Academy Integration Endpoints
 Route::post('v1/auth/login', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'login'])

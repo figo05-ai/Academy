@@ -31,6 +31,7 @@ interface RoundEnrollmentItem {
     is_active: boolean;
     is_closed: boolean;
     is_archived: boolean;
+    is_project_required?: boolean;
     project_requirement?: {
       title: string;
       grace_period_ends_at?: string;
@@ -328,7 +329,7 @@ export default function StudentDashboardPage() {
                         </div>
 
                         {/* Action Buttons */}
-                        <div className="pt-3">
+                        <div className="pt-3 d-flex flex-column gap-2">
                           {canAccessContent ? (
                             <Link
                               href={`/single-course?id=${course?.uuid}`}
@@ -353,6 +354,16 @@ export default function StudentDashboardPage() {
                             >
                               <i className="fa-solid fa-lock me-1"></i> غير متاح حالياً
                             </button>
+                          )}
+
+                          {round?.is_project_required && !isCancelled && (
+                            <Link
+                              href={`/user/rounds/${round.uuid}/project`}
+                              className="btn btn-outline-success w-100 text-center py-2 fw-bold d-flex align-items-center justify-content-center gap-2"
+                              style={{ borderColor: "var(--brand-action)", color: "var(--brand-action)" }}
+                            >
+                              <i className="fa-solid fa-graduation-cap"></i> مشروع التخرج
+                            </Link>
                           )}
                         </div>
                       </div>

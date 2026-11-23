@@ -24,7 +24,7 @@ class ProjectFileController extends Controller
         }
 
         // 2. Otherwise require authentication
-        $user = $request->user();
+        $user = $request->user() ?? auth('sanctum')->user();
         if (! $user) {
             abort(401, 'Authentication required to view this project asset.');
         }

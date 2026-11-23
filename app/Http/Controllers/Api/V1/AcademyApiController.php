@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Models\Course;
 use App\Models\Round;
 use App\Models\RoundEnrollment;
+use App\Models\StudentProjectSubmission;
 use App\Models\User;
 use App\Services\UserServices\UserLifeCycleService;
 use Illuminate\Http\JsonResponse;
@@ -236,6 +237,56 @@ class AcademyApiController extends Controller
 
         return response()->json([
             'students' => $students,
+        ]);
+    }
+
+    /**
+     * Public Showcase Gallery of Approved & Published Graduation Projects.
+     */
+    public function publicGallery(Request $request): JsonResponse
+    {
+        $projects = StudentProjectSubmission::where('is_published_to_works', true)
+            ->where('status', 'approved')
+            ->with([
+                'latestRevision.files',
+                'round.course',
+                'user',
+            ])
+            ->latest('published_at')
+            ->get()
+            ->map(function ($sub) {
+                $latest = $sub->latestRevision;
+                $files = $latest ? $latest->files->where('is_approved_for_public', true) : collect();
+                $cover = $files->firstWhere('is_cover', true) ?? $files->first();
+
+                return [
+                    'uuid' => $sub->uuid,
+                    'project_title' => $latest?->project_title ?? 'مشروع التخرج المعتمد',
+                    'student_name' => $sub->user?->name ?? 'متدرب متميز',
+                    'course_title' => $sub->round?->course?->title ?? 'دبلومة اللاندسكيب المتخصصة',
+                    'round_number' => $sub->round?->round_number,
+                    'published_at' => $sub->published_at?->toIso8601String(),
+                    'cover_image' => $cover ? [
+                        'uuid' => $cover->uuid,
+                        'view_url' => url('/api/v1/projects/files/' . $cover->uuid),
+                        'width' => $cover->width,
+                        'height' => $cover->height,
+                    ] : null,
+                    'images' => $files->values()->map(function ($f) {
+                        return [
+                            'uuid' => $f->uuid,
+                            'view_url' => url('/api/v1/projects/files/' . $f->uuid),
+                            'width' => $f->width,
+                            'height' => $f->height,
+                            'is_cover' => (bool) $f->is_cover,
+                            'slot_type' => $f->slot_type,
+                        ];
+                    }),
+                ];
+            });
+
+        return response()->json([
+            'data' => $projects,
         ]);
     }
 }

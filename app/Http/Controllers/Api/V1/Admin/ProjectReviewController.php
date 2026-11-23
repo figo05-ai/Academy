@@ -33,10 +33,15 @@ class ProjectReviewController extends Controller
             abort(403, 'Unauthorized access to course submissions.');
         }
 
-        $submissions = $round->projectSubmissions()
+        $query = $round->projectSubmissions()
             ->with(['user', 'latestRevision.files', 'extendedByAdmin'])
-            ->latest()
-            ->get();
+            ->latest();
+
+        if ($request->filled('status') && $request->query('status') !== 'all') {
+            $query->where('status', $request->query('status'));
+        }
+
+        $submissions = $query->get();
 
         return StudentProjectSubmissionResource::collection($submissions);
     }

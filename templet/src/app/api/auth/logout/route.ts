@@ -1,10 +1,41 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 
 const LARAVEL_API_URL = process.env.LARAVEL_API_URL || "http://127.0.0.1:8000/api";
 
-export async function POST() {
+function isOriginAllowed(request: NextRequest): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) {
+    const referer = request.headers.get("referer");
+    if (referer) {
+      try {
+        const refHost = new URL(referer).host;
+        const host = request.headers.get("host");
+        return refHost === host;
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  }
   try {
+    const originHost = new URL(origin).host;
+    const host = request.headers.get("host");
+    return originHost === host;
+  } catch {
+    return false;
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    if (!isOriginAllowed(request)) {
+      return NextResponse.json(
+        { ok: false, message: "طلب غير مصرح به (فشل التحقق من أمان المصدر CSRF)." },
+        { status: 403 }
+      );
+    }
+
     const cookieStore = await cookies();
     const rawToken = cookieStore.get("academy_session")?.value;
     const token = rawToken ? decodeURIComponent(rawToken) : undefined;

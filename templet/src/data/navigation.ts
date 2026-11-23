@@ -105,6 +105,11 @@ export const navigationItems: NavItem[] = [
         href: "/training#trainee-work",
       },
       {
+        id: "gallery-projects",
+        title: "معرض مشاريع التخرج",
+        href: "/gallery",
+      },
+      {
         id: "team",
         title: "فريقنا",
         href: "/training#team",

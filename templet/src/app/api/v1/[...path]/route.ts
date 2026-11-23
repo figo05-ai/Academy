@@ -3,8 +3,42 @@ import { cookies } from "next/headers";
 
 const LARAVEL_API_URL = process.env.LARAVEL_API_URL || "http://127.0.0.1:8000/api";
 
+function isOriginAllowed(request: NextRequest): boolean {
+  const origin = request.headers.get("origin");
+  if (!origin) {
+    const referer = request.headers.get("referer");
+    if (referer) {
+      try {
+        const refHost = new URL(referer).host;
+        const host = request.headers.get("host");
+        return refHost === host;
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  }
+  try {
+    const originHost = new URL(origin).host;
+    const host = request.headers.get("host");
+    return originHost === host;
+  } catch {
+    return false;
+  }
+}
+
 async function forwardRequest(request: NextRequest, params: { path: string[] }) {
   try {
+    // CSRF / Origin protection on mutations
+    if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
+      if (!isOriginAllowed(request)) {
+        return NextResponse.json(
+          { message: "طلب غير مصرح به (فشل التحقق من أمان المصدر CSRF)." },
+          { status: 403 }
+        );
+      }
+    }
+
     const { path } = params;
     const subpath = path.join("/");
     const search = request.nextUrl.search;
@@ -33,9 +67,14 @@ async function forwardRequest(request: NextRequest, params: { path: string[] }) 
     };
 
     if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
-      const bodyText = await request.text();
-      if (bodyText) {
-        options.body = bodyText;
+      if (contentType && contentType.includes("multipart/form-data")) {
+        const arrayBuf = await request.arrayBuffer();
+        options.body = Buffer.from(arrayBuf);
+      } else {
+        const bodyText = await request.text();
+        if (bodyText) {
+          options.body = bodyText;
+        }
       }
     }
 
@@ -44,21 +83,33 @@ async function forwardRequest(request: NextRequest, params: { path: string[] }) 
       cache: "no-store",
     });
 
-    const responseContentType = res.headers.get("content-type") || "";
-    let data: any = null;
-    if (responseContentType.includes("application/json")) {
-      data = await res.json();
-    } else {
-      data = await res.text();
-    }
-
     if (res.status === 401 && token) {
       // If token became invalid/revoked on server, clear cookie
       cookieStore.delete("academy_session");
     }
 
-    return NextResponse.json(data, {
+    const responseContentType = res.headers.get("content-type") || "";
+    if (responseContentType.includes("application/json")) {
+      const data = await res.json();
+      return NextResponse.json(data, {
+        status: res.status,
+      });
+    }
+
+    // Forward non-JSON (binary images, PDFs, plain text)
+    const arrayBuffer = await res.arrayBuffer();
+    const responseHeaders = new Headers();
+    if (responseContentType) {
+      responseHeaders.set("Content-Type", responseContentType);
+    }
+    const contentDisposition = res.headers.get("content-disposition");
+    if (contentDisposition) {
+      responseHeaders.set("Content-Disposition", contentDisposition);
+    }
+
+    return new NextResponse(arrayBuffer, {
       status: res.status,
+      headers: responseHeaders,
     });
   } catch (error: any) {
     return NextResponse.json(
