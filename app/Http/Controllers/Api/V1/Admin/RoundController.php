@@ -18,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class RoundController extends Controller
 {
@@ -91,6 +92,11 @@ class RoundController extends Controller
             return (new RoundResource($updated->load(['projectRequirement', 'course'])))
                 ->response()
                 ->setStatusCode(200);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'errors' => $e->errors(),
+            ], 422);
         } catch (Exception $e) {
             return response()->json([
                 'message' => $e->getMessage(),

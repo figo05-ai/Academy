@@ -200,8 +200,9 @@ class EnrollmentService
             $link->increment('used_count');
 
             // 7. Attach student to course pivot if not already attached
+            $courseStatus = $round->isActive() ? 'active' : 'pending';
             $student->courses()->syncWithoutDetaching([
-                $round->course_id => ['status' => 'active'],
+                $round->course_id => ['status' => $courseStatus],
             ]);
 
             AuditLog::record(null, 'student_enrolled_via_link', $enrollment, null, [
@@ -268,8 +269,9 @@ class EnrollmentService
             $round->increment('enrolled_count');
 
             // 6. Attach student to course pivot
+            $courseStatus = $round->isActive() ? 'active' : 'pending';
             $student->courses()->syncWithoutDetaching([
-                $round->course_id => ['status' => 'active'],
+                $round->course_id => ['status' => $courseStatus],
             ]);
 
             AuditLog::record($admin, 'student_enrolled_manually', $enrollment, null, [
@@ -311,6 +313,20 @@ class EnrollmentService
             // Release link quota if link enrollment
             if ($link && $link->used_count > 0) {
                 $link->decrement('used_count');
+            }
+
+            // Update course pivot status if student has no other active enrollment in this course
+            $hasOtherActive = RoundEnrollment::where('user_id', $enrollment->user_id)
+                ->where('id', '!=', $enrollment->id)
+                ->whereHas('round', function ($q) use ($round) {
+                    $q->where('course_id', $round->course_id)
+                      ->whereIn('status', ['active', 'closed']);
+                })
+                ->where('status', 'active')
+                ->exists();
+
+            if (! $hasOtherActive) {
+                $enrollment->user->courses()->updateExistingPivot($round->course_id, ['status' => 'cancelled']);
             }
 
             AuditLog::record($actor, 'enrollment_cancelled', $enrollment, ['status' => $oldStatus], [
@@ -374,6 +390,13 @@ class EnrollmentService
 
             // Re-occupy seat
             $round->increment('enrolled_count');
+
+            // Restore active course pivot status if round is active or closed
+            if ($round->isActive() || $round->isClosed()) {
+                $enrollment->user->courses()->syncWithoutDetaching([
+                    $round->course_id => ['status' => 'active'],
+                ]);
+            }
 
             AuditLog::record($admin, 'enrollment_reactivated', $enrollment, ['status' => 'cancelled'], [
                 'status' => 'active',

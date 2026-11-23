@@ -60,6 +60,19 @@ return [
             'report' => false,
         ],
 
+        'contabo_s3' => [
+            'driver' => env('CONTABO_STORAGE_DRIVER', 'local'),
+            'root' => storage_path('app/private/contabo_s3'),
+            'key' => env('CONTABO_ACCESS_KEY_ID', env('AWS_ACCESS_KEY_ID')),
+            'secret' => env('CONTABO_SECRET_ACCESS_KEY', env('AWS_SECRET_ACCESS_KEY')),
+            'region' => env('CONTABO_DEFAULT_REGION', 'default'),
+            'bucket' => env('CONTABO_BUCKET', 'academy-projects'),
+            'endpoint' => env('CONTABO_ENDPOINT'),
+            'use_path_style_endpoint' => true,
+            'throw' => false,
+            'report' => false,
+        ],
+
     ],
 
     /*

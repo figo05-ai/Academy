@@ -253,8 +253,8 @@ class Round extends Model
         // 1. Check individual student deadline extension
         if ($student) {
             $submission = $this->projectSubmissions()->where('user_id', $student->id)->first();
-            if ($submission && $submission->individual_deadline_extension) {
-                return $now->lte($submission->individual_deadline_extension);
+            if ($submission && $submission->individual_deadline_extension && $now->lte($submission->individual_deadline_extension)) {
+                return true;
             }
         }
 

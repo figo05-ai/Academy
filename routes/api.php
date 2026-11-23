@@ -131,6 +131,23 @@ Route::prefix('v1/admin')->middleware(['auth:sanctum,web', \App\Http\Middleware\
     Route::post('/rounds/{round}/enrollments', [\App\Http\Controllers\Api\V1\Admin\RoundEnrollmentController::class, 'store'])->name('api.v1.admin.rounds.enrollments.store');
     Route::post('/enrollments/{enrollment}/cancel', [\App\Http\Controllers\Api\V1\Admin\RoundEnrollmentController::class, 'cancel'])->name('api.v1.admin.enrollments.cancel');
     Route::post('/enrollments/{enrollment}/reactivate', [\App\Http\Controllers\Api\V1\Admin\RoundEnrollmentController::class, 'reactivate'])->name('api.v1.admin.enrollments.reactivate');
+
+    // Graduation Projects Admin Review & Management
+    Route::get('/rounds/{round}/submissions', [\App\Http\Controllers\Api\V1\Admin\ProjectReviewController::class, 'index'])->name('api.v1.admin.rounds.submissions.index');
+    Route::get('/submissions/{submission}', [\App\Http\Controllers\Api\V1\Admin\ProjectReviewController::class, 'show'])->name('api.v1.admin.submissions.show');
+    Route::post('/submissions/{submission}/review', [\App\Http\Controllers\Api\V1\Admin\ProjectReviewController::class, 'review'])->name('api.v1.admin.submissions.review');
+    Route::post('/submissions/{submission}/extend', [\App\Http\Controllers\Api\V1\Admin\ProjectReviewController::class, 'extend'])->name('api.v1.admin.submissions.extend');
+    Route::post('/rounds/{round}/extend-student', [\App\Http\Controllers\Api\V1\Admin\ProjectReviewController::class, 'extendStudent'])->name('api.v1.admin.rounds.extend_student');
+    Route::post('/submissions/{submission}/reopen', [\App\Http\Controllers\Api\V1\Admin\ProjectReviewController::class, 'reopen'])->name('api.v1.admin.submissions.reopen');
 });
+
+// Student Graduation Project Submission Routes
+Route::prefix('v1')->middleware('auth:sanctum,web')->group(function () {
+    Route::post('/rounds/{round}/projects', [\App\Http\Controllers\Api\V1\Student\ProjectSubmissionController::class, 'store'])->name('api.v1.student.projects.store');
+    Route::get('/submissions/{submission}', [\App\Http\Controllers\Api\V1\Student\ProjectSubmissionController::class, 'show'])->name('api.v1.student.submissions.show');
+});
+
+// Public / Protected Project File Assets View
+Route::get('v1/projects/files/{fileUuid}', [\App\Http\Controllers\Api\V1\ProjectFileController::class, 'view'])->name('api.v1.projects.files.view');
 
 

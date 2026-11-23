@@ -22,6 +22,9 @@ class RoundService
     public function createRound(User $admin, Course $course, array $data): Round
     {
         return DB::transaction(function () use ($admin, $course, $data) {
+            // Lock the parent course row to serialize round creation and guarantee safe round-number allocation
+            $course = Course::where('id', $course->id)->lockForUpdate()->first();
+
             // Determine round_number if not provided
             $roundNumber = $data['round_number'] ?? null;
             if (empty($roundNumber)) {
@@ -152,6 +155,20 @@ class RoundService
                 $reqData = $data['project_requirements'];
                 $req = $round->projectRequirement()->first();
                 if ($req) {
+                    $hasSubmissions = $round->projectSubmissions()->exists();
+                    if ($hasSubmissions) {
+                        if (isset($reqData['required_images_count']) && (int) $reqData['required_images_count'] !== $req->required_images_count) {
+                            throw ValidationException::withMessages([
+                                'project_requirements.required_images_count' => 'Project image count requirements are frozen after the first submission and cannot be modified.',
+                            ]);
+                        }
+                        if (isset($reqData['max_optional_images_count']) && (int) $reqData['max_optional_images_count'] !== $req->max_optional_images_count) {
+                            throw ValidationException::withMessages([
+                                'project_requirements.max_optional_images_count' => 'Project image count requirements are frozen after the first submission and cannot be modified.',
+                            ]);
+                        }
+                    }
+
                     $req->update([
                         'title' => $reqData['title'] ?? $req->title,
                         'description' => array_key_exists('description', $reqData) ? $reqData['description'] : $req->description,
@@ -182,6 +199,15 @@ class RoundService
             $oldValues = ['status' => $round->status];
 
             $round->activate($admin);
+
+            // Activate course access for actively enrolled students in this round
+            foreach ($round->enrollments()->where('status', 'active')->with('user')->get() as $enr) {
+                if ($enr->user) {
+                    $enr->user->courses()->syncWithoutDetaching([
+                        $round->course_id => ['status' => 'active'],
+                    ]);
+                }
+            }
 
             AuditLog::record($admin, 'round_activated', $round, $oldValues, ['status' => 'active']);
 
@@ -241,6 +267,24 @@ class RoundService
 
             $round->archive($admin);
 
+            // Revoke active course access if student has no other active/closed round in this course
+            foreach ($round->enrollments()->where('status', 'active')->with('user')->get() as $enr) {
+                if ($enr->user) {
+                    $hasOther = \App\Models\RoundEnrollment::where('user_id', $enr->user_id)
+                        ->where('id', '!=', $enr->id)
+                        ->whereHas('round', function ($q) use ($round) {
+                            $q->where('course_id', $round->course_id)
+                              ->whereIn('status', ['active', 'closed']);
+                        })
+                        ->where('status', 'active')
+                        ->exists();
+
+                    if (! $hasOther) {
+                        $enr->user->courses()->updateExistingPivot($round->course_id, ['status' => 'archived']);
+                    }
+                }
+            }
+
             AuditLog::record($admin, 'round_archived', $round, $oldValues, ['status' => 'archived']);
 
             return $round;
@@ -257,6 +301,15 @@ class RoundService
             $oldValues = ['status' => $round->status];
 
             $round->restoreToClosed($admin);
+
+            // Restore active course access for students in the restored round
+            foreach ($round->enrollments()->where('status', 'active')->with('user')->get() as $enr) {
+                if ($enr->user) {
+                    $enr->user->courses()->syncWithoutDetaching([
+                        $round->course_id => ['status' => 'active'],
+                    ]);
+                }
+            }
 
             AuditLog::record($admin, 'round_restored_to_closed', $round, $oldValues, ['status' => 'closed']);
 
