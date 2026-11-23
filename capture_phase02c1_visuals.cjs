@@ -3,7 +3,7 @@ const path = require('path');
 const puppeteer = require('/home/figo/Desktop/Felo/Projects/Sip-Snug/node_modules/puppeteer-core');
 
 const BASE_URL = 'http://127.0.0.1:8089';
-const ARTIFACT_DIR = '/home/figo/.gemini/antigravity/brain/974f090c-2117-468d-9226-1ad5d2c5623c';
+const ARTIFACT_DIR = '/home/figo/.gemini/antigravity/brain/20633e55-3d55-4aa9-9d7b-88d9a75f6d65';
 const LOCAL_DIR = path.join(__dirname, 'public/screenshots/phase02c1');
 
 [ARTIFACT_DIR, LOCAL_DIR].forEach(dir => {
@@ -151,6 +151,16 @@ async function run() {
     await page.goto(`${BASE_URL}/admin/academy/rounds/${roundUuid}`, { waitUntil: 'networkidle2' });
     await new Promise(r => setTimeout(r, 1200));
     await saveScreenshot(page, '09_admin_show_round_desktop.png', { fullPage: true });
+
+    // 4. Public Certificate Verification (Desktop)
+    console.log('Capturing Public Certificate Verification (Desktop)...');
+    const certContext = await browser.createBrowserContext();
+    const certPage = await certContext.newPage();
+    await certPage.setViewport({ width: 1440, height: 900 });
+    await certPage.goto(`${BASE_URL}/certificates/verify/f47ac10b-58cc-4372-a567-0e02b2c3d479`, { waitUntil: 'networkidle2' });
+    await new Promise(r => setTimeout(r, 1200));
+    await saveScreenshot(certPage, '10_certificate_verify_desktop.png', { fullPage: true });
+    await certContext.close();
 
     console.log('All screenshots captured successfully!');
   } catch (err) {

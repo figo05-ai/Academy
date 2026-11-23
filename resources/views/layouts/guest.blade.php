@@ -7,80 +7,93 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <title>@yield('title', 'أكاديمية المكتب الفني')</title>
+    <title>@yield('title', 'أكاديمية المكتب الفني لأعمال اللاندسكيب')</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="selection:bg-gold selection:text-text-primary">
+<body class="bg-[#fcfdfc] text-[#18181b] min-h-screen font-sans antialiased flex flex-col selection:bg-[#d0ecde] selection:text-[#183830]">
 
-    <!-- Navbar -->
-    <nav class="sticky top-0 z-50 h-[100px] px-4 md:px-8 flex items-center justify-between bg-bg-primary/75 backdrop-blur-xl border-b border-glass-border">
-        <div class="flex items-center">
-            <a href="/">
-                <img src="{{ asset('images/Logo.png') }}" alt="أكاديمية المكتب الفني" style="height: 85px; width: auto; object-fit: contain;">
-            </a>
-        </div>
-
-        <a href="{{ route('register') }}" class="hidden md:flex absolute left-1/2 -translate-x-1/2 w-32 h-12 rounded-full bg-gradient-to-br from-gold-light to-gold items-center justify-center text-lg font-black text-text-primary shadow-[0_2px_16px_rgba(201,150,58,0.35)] hover:scale-105 hover:-translate-y-1 transition-all duration-300">
-            سجل الآن
-        </a>
-
-        <div class="flex items-center gap-4 md:gap-6">
-            @auth
-                <a href="{{ route('user.dashboard') }}" class="text-text-primary hover:text-[#4a662e] transition font-semibold">لوحة التحكم</a>
-                <form action="{{ route('logout') }}" method="POST" class="inline">
-                    @csrf
-                    <button type="submit" class="text-red-700 hover:text-red-300 transition font-semibold">تسجيل الخروج</button>
-                </form>
-            @else
-                <a href="{{ route('login') }}" class="text-text-secondary hover:text-text-primary transition font-semibold">تسجيل الدخول</a>
-            @endauth
-        </div>
-    </nav>
-
-    <!-- Main Content -->
-    <main class="relative z-10 w-full min-h-[calc(100vh-200px)]">
-        @yield('content')
-    </main>
-
-    <!-- Contacts Section / Footer -->
-    <footer class="mt-24 border-t border-glass-border bg-bg-secondary/50 backdrop-blur-md pt-12 pb-8">
-        <div class="max-w-6xl mx-auto px-6 text-center">
+    <!-- Official Brand Top Header (Sticky) -->
+    <header class="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-[#e2e8e5] transition-all">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
             
-            <div class="flex flex-wrap justify-center gap-4 max-w-4xl mx-auto mb-8">
-                <a href="mailto:info@landscape-technical-office.com" class="group flex items-center gap-3 py-2.5 px-4 pr-3 bg-bg-card border border-glass-border rounded-full font-bold text-sm text-text-primary shadow-lg hover:-translate-y-1 hover:scale-105 hover:border-gold-light hover:text-[#4a662e] hover:shadow-[0_8px_25px_rgba(240,199,106,0.15)] transition-all duration-300">
-                    <div class="w-10 h-10 rounded-full bg-glass-bg border border-glass-border flex items-center justify-center text-lg group-hover:bg-gold-light group-hover:text-text-primary transition-colors"><i class="fa-solid fa-envelope"></i></div>
-                    البريد الإلكتروني
-                </a>
-                
-                <a href="tel:+201229004186" class="group flex items-center gap-3 py-2.5 px-4 pr-3 bg-bg-card border border-glass-border rounded-full font-bold text-sm text-text-primary shadow-lg hover:-translate-y-1 hover:scale-105 hover:border-blue-accent hover:text-blue-accent hover:shadow-[0_8px_25px_rgba(59,126,245,0.15)] transition-all duration-300">
-                    <div class="w-10 h-10 rounded-full bg-glass-bg border border-glass-border flex items-center justify-center text-lg group-hover:bg-blue-accent group-hover:text-white transition-colors"><i class="fa-solid fa-phone"></i></div>
-                    الهاتف
-                </a>
-
-                <a href="https://www.youtube.com/@landscapetechnicaloffice" target="_blank" class="group flex items-center gap-3 py-2.5 px-4 pr-3 bg-bg-card border border-glass-border rounded-full font-bold text-sm text-text-primary shadow-lg hover:-translate-y-1 hover:scale-105 hover:border-red-500 hover:text-red-500 hover:shadow-[0_8px_25px_rgba(255,0,0,0.15)] transition-all duration-300">
-                    <div class="w-10 h-10 rounded-full bg-glass-bg border border-glass-border flex items-center justify-center text-lg group-hover:bg-red-500 group-hover:text-white transition-colors"><i class="fa-brands fa-youtube"></i></div>
-                    يوتيوب
-                </a>
-                
-                <a href="https://www.tiktok.com/@eslamelshaer83" target="_blank" class="group flex items-center gap-3 py-2.5 px-4 pr-3 bg-bg-card border border-glass-border rounded-full font-bold text-sm text-text-primary shadow-lg hover:-translate-y-1 hover:scale-105 hover:border-[#00f2fe] hover:text-[#00f2fe] transition-all duration-300">
-                    <div class="w-10 h-10 rounded-full bg-glass-bg border border-glass-border flex items-center justify-center text-lg group-hover:bg-bg-primary group-hover:text-white group-hover:shadow-[inset_0_0_5px_#00f2fe] transition-colors"><i class="fa-brands fa-tiktok"></i></div>
-                    تيك توك
-                </a>
-                
-                <a href="https://www.instagram.com/Landscape_technical_office" target="_blank" class="group flex items-center gap-3 py-2.5 px-4 pr-3 bg-bg-card border border-glass-border rounded-full font-bold text-sm text-text-primary shadow-lg hover:-translate-y-1 hover:scale-105 hover:border-pink-500 hover:text-pink-500 hover:shadow-[0_8px_25px_rgba(225,48,108,0.15)] transition-all duration-300">
-                    <div class="w-10 h-10 rounded-full bg-glass-bg border border-glass-border flex items-center justify-center text-lg group-hover:bg-gradient-to-tr group-hover:from-yellow-400 group-hover:via-pink-500 group-hover:to-purple-500 group-hover:text-white group-hover:border-transparent transition-all"><i class="fa-brands fa-instagram"></i></div>
-                    إنستجرام
+            <!-- Logo Column (Right in RTL) -->
+            <div class="flex items-center gap-3">
+                <a href="/" class="flex items-center">
+                    <img src="{{ asset('images/logo.webp') }}" alt="المكتب الفني لأعمال اللاندسكيب" class="h-12 w-auto object-contain">
                 </a>
             </div>
 
-            <p class="text-text-muted">&copy; 2026 أكاديمية المكتب الفني. جميع الحقوق محفوظة.</p>
+            <!-- Navigation Links (Center) -->
+            <nav class="hidden md:flex items-center gap-2">
+                <a href="/" class="px-3.5 py-2 rounded-xl text-xs font-bold text-[#52525b] hover:text-[#183830] hover:bg-[#eff4f1] transition">
+                    الرئيسية
+                </a>
+                <a href="/#about" class="px-3.5 py-2 rounded-xl text-xs font-bold text-[#52525b] hover:text-[#183830] hover:bg-[#eff4f1] transition">
+                    عن الشركة
+                </a>
+                <a href="/#courses" class="px-3.5 py-2 rounded-xl text-xs font-bold text-[#52525b] hover:text-[#183830] hover:bg-[#eff4f1] transition">
+                    التدريب
+                </a>
+                <a href="/#tools" class="px-3.5 py-2 rounded-xl text-xs font-bold text-[#52525b] hover:text-[#183830] hover:bg-[#eff4f1] transition">
+                    الأدوات الهندسية
+                </a>
+            </nav>
+
+            <!-- User Menu & Action (Left in RTL) -->
+            <div class="flex items-center gap-3">
+                @auth
+                    <a href="{{ route('user.dashboard') }}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#154a30] text-white hover:bg-[#122a24] font-bold text-xs shadow-sm transition">
+                        لوحة التحكم <i class="fa-solid fa-arrow-left"></i>
+                    </a>
+                    <form action="{{ route('logout') }}" method="POST" class="inline">
+                        @csrf
+                        <button type="submit" class="inline-flex items-center gap-1 text-xs text-red-600 hover:text-red-700 font-bold px-3 py-1.5 rounded-lg border border-red-200 hover:bg-red-50 transition">
+                            تسجيل الخروج
+                        </button>
+                    </form>
+                @else
+                    <a href="{{ route('login') }}" class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#154a30] text-white hover:bg-[#122a24] font-bold text-xs shadow-sm transition">
+                        تسجيل الدخول <i class="fa-solid fa-arrow-left"></i>
+                    </a>
+                @endauth
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        @yield('content')
+    </main>
+
+    <!-- Official Brand Footer -->
+    <footer class="mt-auto bg-[#183830] text-white border-t border-[#122a24] pt-12 pb-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row justify-between items-center gap-6 pb-8 border-b border-[#235347]">
+                <div class="flex items-center gap-4">
+                    <img src="{{ asset('images/logo.webp') }}" alt="المكتب الفني لأعمال اللاندسكيب" class="h-12 w-auto object-contain bg-white/10 p-1.5 rounded-xl">
+                    <div>
+                        <h3 class="font-bold text-white text-base">المكتب الفني لأعمال اللاندسكيب</h3>
+                        <p class="text-xs text-white/70">أكاديمية التدريب الهندسي وتطوير مهارات مهندسي اللاندسكيب</p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-4 text-xs font-semibold text-white/80">
+                    <a href="tel:+201229004186" class="hover:text-white transition flex items-center gap-1.5" dir="ltr">
+                        <i class="fa-solid fa-phone"></i> +20 122 900 4186
+                    </a>
+                    <a href="https://wa.me/201229004186" target="_blank" class="hover:text-white transition flex items-center gap-1.5" dir="ltr">
+                        <i class="fa-brands fa-whatsapp text-emerald-400"></i> WhatsApp
+                    </a>
+                    <a href="mailto:info@landscape-technical-office.com" class="hover:text-white transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-envelope"></i> info@landscape-technical-office.com
+                    </a>
+                </div>
+            </div>
+            <div class="pt-6 text-center text-xs text-white/60">
+                &copy; {{ date('Y') }} المكتب الفني لأعمال اللاندسكيب (Landscape Technical Office). جميع الحقوق محفوظة.
+            </div>
         </div>
     </footer>
 
-    <!-- Floating Whatsapp (Global) -->
-    <a href="https://wa.me/201229004186" target="_blank" x-data="{ show: false }" @scroll.window="show = (window.pageYOffset > 50)" :class="show ? 'translate-x-0 opacity-100' : 'translate-x-24 opacity-0'" class="fixed bottom-10 right-8 w-16 h-16 bg-[#25D366] text-white rounded-full flex items-center justify-center text-4xl shadow-[0_4px_15px_rgba(37,211,102,0.4)] z-50 hover:bg-[#20b858] hover:scale-110 transition-all duration-500 group">
-        <i class="fa-brands fa-whatsapp"></i>
-        <span class="absolute -bottom-8 bg-bg-card text-text-primary text-xs font-bold px-3 py-1 rounded-full border border-glass-border shadow-lg opacity-0 group-hover:opacity-100 group-hover:text-[#4a662e] group-hover:border-gold/40 transition-all whitespace-nowrap pointer-events-none">تواصل معنا</span>
-    </a>
+    @yield('scripts')
 </body>
 </html>
