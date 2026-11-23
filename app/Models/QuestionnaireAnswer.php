@@ -15,6 +15,8 @@ class QuestionnaireAnswer extends Model
         'question_id',
         'question_text_snapshot',
         'question_type_snapshot',
+        'question_version_snapshot',
+        'options_snapshot',
         'rating_value',
         'selected_option',
         'text_answer',
@@ -23,6 +25,7 @@ class QuestionnaireAnswer extends Model
     protected function casts(): array
     {
         return [
+            'options_snapshot' => 'array',
             'rating_value' => 'integer',
         ];
     }

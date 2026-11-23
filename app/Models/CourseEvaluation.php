@@ -10,6 +10,8 @@ class CourseEvaluation extends Model
 {
     use HasFactory;
 
+    protected $table = 'legacy_course_evaluations';
+
     protected $fillable = [
         'certificate_id',
         'user_id',

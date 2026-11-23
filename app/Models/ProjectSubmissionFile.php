@@ -2,17 +2,20 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ProjectSubmissionFile extends Model
 {
-    use HasFactory;
+    use HasFactory, HasPublicUuid;
 
     protected $fillable = [
+        'uuid',
         'revision_id',
         'file_type',
+        'slot_type',
         'storage_disk',
         'storage_path',
         'original_filename',
@@ -22,6 +25,8 @@ class ProjectSubmissionFile extends Model
         'height',
         'display_order',
         'is_cover',
+        'is_approved_for_public',
+        'public_display_order',
     ];
 
     protected function casts(): array
@@ -32,6 +37,8 @@ class ProjectSubmissionFile extends Model
             'height' => 'integer',
             'display_order' => 'integer',
             'is_cover' => 'boolean',
+            'is_approved_for_public' => 'boolean',
+            'public_display_order' => 'integer',
         ];
     }
 

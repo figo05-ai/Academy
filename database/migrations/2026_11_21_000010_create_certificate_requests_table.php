@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::create('certificate_requests', function (Blueprint $table) {
             $table->id();
+            $table->char('uuid', 36)->unique();
             $table->foreignId('round_enrollment_id')->unique()->constrained('round_enrollments')->restrictOnDelete();
             $table->foreignId('user_id')->constrained('users')->restrictOnDelete();
             $table->foreignId('round_id')->constrained('rounds')->restrictOnDelete();

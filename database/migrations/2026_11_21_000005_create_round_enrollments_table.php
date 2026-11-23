@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::create('round_enrollments', function (Blueprint $table) {
             $table->id();
+            $table->char('uuid', 36)->unique();
             $table->foreignId('round_id')->constrained('rounds')->restrictOnDelete();
             $table->foreignId('user_id')->constrained('users')->restrictOnDelete();
             $table->foreignId('invitation_link_id')->nullable()->constrained('round_invitation_links')->nullOnDelete();

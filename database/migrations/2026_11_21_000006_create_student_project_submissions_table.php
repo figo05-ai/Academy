@@ -13,10 +13,11 @@ return new class extends Migration
     {
         Schema::create('student_project_submissions', function (Blueprint $table) {
             $table->id();
+            $table->char('uuid', 36)->unique();
             $table->foreignId('round_id')->constrained('rounds')->restrictOnDelete();
             $table->foreignId('user_id')->constrained('users')->restrictOnDelete();
-            $table->enum('status', ['draft', 'submitted', 'under_review', 'approved', 'rejected', 'resubmitted'])->default('draft')->index();
-            $table->timestamp('extended_deadline_at')->nullable();
+            $table->enum('status', ['submitted', 'under_review', 'approved', 'rejected', 'resubmitted'])->default('submitted')->index(); // No student drafts
+            $table->timestamp('individual_deadline_extension')->nullable(); // Explicit personal extension
             $table->foreignId('extended_by_admin_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('extension_reason')->nullable();
             $table->unsignedInteger('current_revision_number')->default(1);

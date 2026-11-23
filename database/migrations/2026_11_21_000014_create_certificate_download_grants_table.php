@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::create('certificate_download_grants', function (Blueprint $table) {
             $table->id();
+            $table->char('uuid', 36)->unique();
             $table->foreignId('certificate_id')->constrained('certificates')->restrictOnDelete();
             $table->foreignId('user_id')->constrained('users')->restrictOnDelete();
             $table->string('token_hash', 64)->unique(); // Correction 3: token hash
@@ -24,7 +25,8 @@ return new class extends Migration
             $table->enum('status', ['granted', 'streaming', 'completed', 'expired'])->default('granted')->index(); // Correction 2: robust state tracking
             $table->unsignedBigInteger('bytes_streamed')->default(0);
             $table->timestamp('completed_at')->nullable();
-            $table->timestamp('expires_at');
+            $table->boolean('is_perpetual')->default(false)->index(); // Non-expiring initial entitlement
+            $table->timestamp('expires_at')->nullable(); // Nullable for perpetual grants
             $table->timestamp('first_downloaded_at')->nullable();
             $table->timestamp('last_downloaded_at')->nullable();
             $table->string('last_download_ip', 45)->nullable();

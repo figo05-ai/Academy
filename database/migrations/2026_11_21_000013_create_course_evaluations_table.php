@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('course_evaluations', function (Blueprint $table) {
+        Schema::create('legacy_course_evaluations', function (Blueprint $table) {
             $table->id();
             $table->foreignId('certificate_id')->unique()->constrained('certificates')->restrictOnDelete();
             $table->foreignId('user_id')->constrained('users')->restrictOnDelete();
@@ -29,6 +29,6 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists('course_evaluations');
+        Schema::dropIfExists('legacy_course_evaluations');
     }
 };

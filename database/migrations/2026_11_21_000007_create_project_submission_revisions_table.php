@@ -13,9 +13,12 @@ return new class extends Migration
     {
         Schema::create('project_submission_revisions', function (Blueprint $table) {
             $table->id();
+            $table->char('uuid', 36)->unique();
             $table->foreignId('submission_id')->constrained('student_project_submissions')->cascadeOnDelete();
             $table->unsignedInteger('revision_number');
+            $table->string('project_title')->nullable();
             $table->text('student_notes')->nullable();
+            $table->boolean('is_late')->default(false)->index(); // Late/grace-period tracking
             $table->timestamp('submitted_at')->useCurrent();
             $table->timestamps();
 

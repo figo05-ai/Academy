@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,10 +16,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class Course extends Model
 {
-    use HasFactory;
+    use HasFactory, HasPublicUuid;
 
     protected $fillable = [
-        'title', 'description', 'price', 'image_path', 'certificate_template', 'default_certificate_template_id'
+        'uuid', 'title', 'description', 'price', 'image_path', 'certificate_template', 'default_certificate_template_id'
     ];
 
     public function sessions(): HasMany

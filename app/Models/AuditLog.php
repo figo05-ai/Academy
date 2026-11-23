@@ -2,17 +2,19 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AuditLog extends Model
 {
-    use HasFactory;
+    use HasFactory, HasPublicUuid;
 
     public $timestamps = false;
 
     protected $fillable = [
+        'uuid',
         'admin_id',
         'action',
         'entity_type',

@@ -27,6 +27,7 @@ return new class extends Migration
                 ->nullOnDelete();
             $table->string('template_version', 32)->nullable()->after('certificate_template_id');
             $table->string('template_name_snapshot', 128)->nullable()->after('template_version');
+            $table->json('template_layout_snapshot')->nullable()->after('template_name_snapshot');
         });
     }
 
@@ -37,7 +38,7 @@ return new class extends Migration
     {
         Schema::table('certificates', function (Blueprint $table) {
             $table->dropForeign(['certificate_template_id']);
-            $table->dropColumn(['certificate_template_id', 'template_version', 'template_name_snapshot']);
+            $table->dropColumn(['certificate_template_id', 'template_version', 'template_name_snapshot', 'template_layout_snapshot']);
         });
 
         Schema::table('courses', function (Blueprint $table) {

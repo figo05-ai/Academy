@@ -13,7 +13,9 @@ return new class extends Migration
     {
         Schema::create('questionnaire_questions', function (Blueprint $table) {
             $table->id();
+            $table->char('uuid', 36)->unique();
             $table->foreignId('course_id')->constrained('courses')->cascadeOnDelete();
+            $table->string('version', 16)->default('1.0');
             $table->text('question_text');
             $table->string('question_type', 32); // star_rating, single_choice, text
             $table->json('options')->nullable();
@@ -28,13 +30,16 @@ return new class extends Migration
 
         Schema::create('questionnaire_submissions', function (Blueprint $table) {
             $table->id();
+            $table->char('uuid', 36)->unique();
             $table->foreignId('certificate_id')->unique()->constrained('certificates')->restrictOnDelete();
             $table->foreignId('course_id')->constrained('courses')->restrictOnDelete();
+            $table->foreignId('round_id')->nullable()->constrained('rounds')->restrictOnDelete();
             $table->foreignId('user_id')->constrained('users')->restrictOnDelete();
             $table->timestamp('submitted_at')->useCurrent();
             $table->timestamps();
 
             $table->index(['user_id', 'course_id']);
+            $table->index(['round_id']);
         });
 
         Schema::create('questionnaire_answers', function (Blueprint $table) {
@@ -43,6 +48,8 @@ return new class extends Migration
             $table->foreignId('question_id')->nullable()->constrained('questionnaire_questions')->nullOnDelete();
             $table->text('question_text_snapshot'); // Immutable snapshot of question text at submission time
             $table->string('question_type_snapshot', 32);
+            $table->string('question_version_snapshot', 16)->nullable();
+            $table->json('options_snapshot')->nullable(); // Immutable snapshot of choice options at submission time
             $table->unsignedTinyInteger('rating_value')->nullable();
             $table->string('selected_option', 255)->nullable();
             $table->text('text_answer')->nullable();

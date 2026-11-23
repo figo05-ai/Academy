@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,12 +10,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ProjectSubmissionRevision extends Model
 {
-    use HasFactory;
+    use HasFactory, HasPublicUuid;
 
     protected $fillable = [
+        'uuid',
         'submission_id',
         'revision_number',
+        'project_title',
         'student_notes',
+        'is_late',
         'submitted_at',
     ];
 
@@ -22,6 +26,7 @@ class ProjectSubmissionRevision extends Model
     {
         return [
             'revision_number' => 'integer',
+            'is_late' => 'boolean',
             'submitted_at' => 'datetime',
         ];
     }

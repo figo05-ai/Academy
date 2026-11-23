@@ -13,6 +13,7 @@ return new class extends Migration
     {
         Schema::create('audit_logs', function (Blueprint $table) {
             $table->id();
+            $table->char('uuid', 36)->unique();
             $table->foreignId('admin_id')->constrained('users')->restrictOnDelete();
             $table->string('action', 64);
             $table->string('entity_type', 64);

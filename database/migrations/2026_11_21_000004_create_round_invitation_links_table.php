@@ -13,12 +13,13 @@ return new class extends Migration
     {
         Schema::create('round_invitation_links', function (Blueprint $table) {
             $table->id();
+            $table->char('uuid', 36)->unique();
             $table->foreignId('round_id')->constrained('rounds')->restrictOnDelete();
             $table->string('token_hash', 64)->unique();
             $table->string('name')->nullable();
-            $table->unsignedInteger('max_uses')->nullable();
+            $table->unsignedInteger('max_uses'); // Mandatory usage limit
             $table->unsignedInteger('used_count')->default(0);
-            $table->timestamp('expires_at')->nullable();
+            $table->timestamp('expires_at'); // Mandatory expiration timestamp
             $table->boolean('is_revoked')->default(false);
             $table->timestamp('revoked_at')->nullable();
             $table->foreignId('revoked_by_admin_id')->nullable()->constrained('users')->nullOnDelete();

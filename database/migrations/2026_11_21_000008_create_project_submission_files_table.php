@@ -13,8 +13,10 @@ return new class extends Migration
     {
         Schema::create('project_submission_files', function (Blueprint $table) {
             $table->id();
+            $table->char('uuid', 36)->unique();
             $table->foreignId('revision_id')->constrained('project_submission_revisions')->cascadeOnDelete();
             $table->enum('file_type', ['render', 'drawing', 'cover', 'other'])->default('render');
+            $table->enum('slot_type', ['required', 'optional'])->default('required'); // Required vs Optional slot
             $table->string('storage_disk', 32)->default('contabo_s3');
             $table->string('storage_path', 512);
             $table->string('original_filename', 255);
@@ -24,6 +26,8 @@ return new class extends Migration
             $table->unsignedSmallInteger('height')->nullable();
             $table->unsignedSmallInteger('display_order')->default(0);
             $table->boolean('is_cover')->default(false);
+            $table->boolean('is_approved_for_public')->default(false)->index();
+            $table->unsignedSmallInteger('public_display_order')->nullable();
             $table->timestamps();
         });
     }

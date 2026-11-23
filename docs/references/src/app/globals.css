@@ -1,0 +1,57 @@
+/* Custom resets & marquee animation for Educat Next.js */
+
+@keyframes marqueeScroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-33.333333%);
+  }
+}
+
+.marquee-wrapper {
+  overflow: hidden;
+  width: 100%;
+  position: relative;
+  padding: 10px 0;
+}
+
+.marquee-track {
+  width: 100%;
+  overflow: hidden;
+}
+
+.marquee-content {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  width: max-content;
+  animation: marqueeScroll 35s linear infinite;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.marquee-wrapper:hover .marquee-content {
+  animation-play-state: paused;
+}
+
+.marquee-content > li {
+  flex-shrink: 0;
+  width: 420px;
+  max-width: 90vw;
+  padding: 0 15px;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  overflow-x: hidden;
+  background-color: #fff;
+  color: #171717;
+}
+
+a {
+  text-decoration: none;
+}

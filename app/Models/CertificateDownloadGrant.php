@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,9 +10,10 @@ use Illuminate\Support\Str;
 
 class CertificateDownloadGrant extends Model
 {
-    use HasFactory;
+    use HasFactory, HasPublicUuid;
 
     protected $fillable = [
+        'uuid',
         'certificate_id',
         'user_id',
         'token_hash',
@@ -23,6 +25,7 @@ class CertificateDownloadGrant extends Model
         'status',
         'bytes_streamed',
         'completed_at',
+        'is_perpetual',
         'expires_at',
         'first_downloaded_at',
         'last_downloaded_at',
@@ -34,6 +37,7 @@ class CertificateDownloadGrant extends Model
         'max_downloads' => 1,
         'download_count' => 0,
         'is_used' => false,
+        'is_perpetual' => false,
         'status' => 'granted',
         'bytes_streamed' => 0,
     ];
@@ -44,6 +48,7 @@ class CertificateDownloadGrant extends Model
             'max_downloads' => 'integer',
             'download_count' => 'integer',
             'is_used' => 'boolean',
+            'is_perpetual' => 'boolean',
             'bytes_streamed' => 'integer',
             'completed_at' => 'datetime',
             'expires_at' => 'datetime',
@@ -85,7 +90,7 @@ class CertificateDownloadGrant extends Model
             return false;
         }
 
-        if ($this->expires_at && $this->expires_at->isPast()) {
+        if (! $this->is_perpetual && $this->expires_at && $this->expires_at->isPast()) {
             return false;
         }
 

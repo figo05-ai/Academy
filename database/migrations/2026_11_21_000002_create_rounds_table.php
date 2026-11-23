@@ -13,16 +13,17 @@ return new class extends Migration
     {
         Schema::create('rounds', function (Blueprint $table) {
             $table->id();
+            $table->char('uuid', 36)->unique();
             $table->foreignId('course_id')->constrained('courses')->restrictOnDelete();
             $table->unsignedInteger('round_number');
             $table->string('title');
             $table->enum('type', ['online', 'recorded']);
             $table->enum('status', ['draft', 'active', 'closed', 'archived'])->default('draft')->index();
-            $table->unsignedInteger('capacity')->default(50);
+            $table->unsignedInteger('capacity'); // Mandatory capacity without defaults
             $table->unsignedInteger('enrolled_count')->default(0);
-            $table->date('start_date')->nullable();
-            $table->date('end_date')->nullable();
-            $table->boolean('is_project_required')->default(false);
+            $table->dateTime('start_date'); // Mandatory datetime
+            $table->dateTime('end_date'); // Mandatory datetime
+            $table->boolean('is_project_required'); // Explicit selection without default
             $table->timestamp('closed_at')->nullable();
             $table->foreignId('created_by_admin_id')->constrained('users')->restrictOnDelete();
             $table->timestamps();

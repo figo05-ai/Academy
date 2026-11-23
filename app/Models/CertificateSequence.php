@@ -50,4 +50,49 @@ class CertificateSequence extends Model
             return $nextNumber;
         });
     }
+
+    /**
+     * Atomically initialize or ensure the global sequence counter is at least $minimumNumber.
+     */
+    public static function initializeAbove(int $minimumNumber): int
+    {
+        return DB::transaction(function () use ($minimumNumber) {
+            $seq = static::where('sequence_key', 'global')->lockForUpdate()->first();
+
+            if (! $seq) {
+                $seq = static::create([
+                    'sequence_key' => 'global',
+                    'last_number' => $minimumNumber,
+                    'updated_at' => now(),
+                ]);
+                return $seq->last_number;
+            }
+
+            if ($seq->last_number < $minimumNumber) {
+                $seq->last_number = $minimumNumber;
+                $seq->updated_at = now();
+                $seq->save();
+            }
+
+            return $seq->last_number;
+        });
+    }
+
+    /**
+     * Scan existing and historical certificates for maximum numeric sequence suffix
+     * and ensure the global counter is initialized at or above that maximum.
+     */
+    public static function syncAboveHistoricalMax(): int
+    {
+        $maxHistorical = (int) Certificate::max('numeric_sequence');
+
+        $certNumbers = Certificate::whereNull('numeric_sequence')->pluck('certificate_number');
+        foreach ($certNumbers as $num) {
+            if (preg_match('/(\d+)$/', $num, $matches)) {
+                $maxHistorical = max($maxHistorical, (int) $matches[1]);
+            }
+        }
+
+        return static::initializeAbove($maxHistorical);
+    }
 }

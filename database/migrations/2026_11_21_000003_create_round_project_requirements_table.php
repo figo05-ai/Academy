@@ -16,8 +16,13 @@ return new class extends Migration
             $table->foreignId('round_id')->unique()->constrained('rounds')->cascadeOnDelete();
             $table->string('title');
             $table->text('description')->nullable();
-            $table->unsignedSmallInteger('min_images')->default(3);
-            $table->unsignedSmallInteger('max_images')->default(10);
+            $table->unsignedSmallInteger('required_images_count'); // Explicit required image slots (no silent default)
+            $table->unsignedSmallInteger('max_optional_images_count'); // Explicit optional image slots (no silent default)
+            $table->unsignedSmallInteger('min_images')->nullable();
+            $table->unsignedSmallInteger('max_images')->nullable();
+            $table->unsignedSmallInteger('max_resubmissions'); // Configurable limit excluding initial submission (no silent default)
+            $table->unsignedSmallInteger('grace_period_days')->default(0); // Grace period in days
+            $table->dateTime('grace_period_ends_at')->nullable(); // Explicit configurable grace period end datetime
             $table->timestamp('submissions_open_at');
             $table->timestamp('submissions_close_at');
             $table->timestamps();
