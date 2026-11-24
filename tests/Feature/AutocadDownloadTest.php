@@ -101,22 +101,11 @@ class AutocadDownloadTest extends TestCase
         $response->assertSessionHas('selected_tool', 'autocad');
     }
 
-    public function test_homepage_renders_autocad_tool_section_and_download_button(): void
+    public function test_homepage_redirects_to_nextjs_frontend(): void
     {
         $response = $this->get('/');
 
-        $response->assertStatus(200);
-        $response->assertSee('مكتبة أدوات الأوتوكاد');
-        $response->assertSee(route('autocad.download'));
-        $response->assertSee('v' . AutocadDownloadController::CURRENT_VERSION);
-    }
-
-    public function test_homepage_displays_error_alert_when_session_has_error(): void
-    {
-        $response = $this->withSession(['error' => 'AutoCAD Tool installer is currently unavailable for download.'])->get('/');
-
-        $response->assertStatus(200);
-        $response->assertSee('AutoCAD Tool installer is currently unavailable for download.');
+        $response->assertRedirect(config('app.frontend_url', 'http://localhost:3000'));
     }
 }
 
