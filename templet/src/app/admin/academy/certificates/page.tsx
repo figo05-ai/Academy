@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import AdminNavigation from "@/components/admin/AdminNavigation";
 
 interface CertificateRequestItem {
   uuid: string;
@@ -401,17 +402,15 @@ export default function AdminCertificatesDashboardPage() {
 
       <section className="section_padding" style={{ backgroundColor: "var(--bg-page)", minHeight: "85vh" }}>
         <div className="container">
-          {/* Breadcrumb & Top Bar */}
+          {/* Admin Navigation */}
+          <AdminNavigation
+            currentSection="certificates"
+            breadcrumbs={[{ label: "الشهادات والاعتمادات الرسمية" }]}
+          />
+
+          {/* Action Bar */}
           <div className="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
-            <div className="d-flex align-items-center gap-2">
-              <Link href="/admin/academy" className="text-muted text-decoration-none small">
-                <i className="fa-solid fa-arrow-right me-1"></i> لوحة الأكاديمية
-              </Link>
-              <span className="text-muted small">/</span>
-              <span className="fw-bold small" style={{ color: "var(--brand-primary)" }}>
-                إدارة الشهادات والاعتمادات الرسمية
-              </span>
-            </div>
+            <div></div>
 
             <div className="d-flex gap-2">
               <button

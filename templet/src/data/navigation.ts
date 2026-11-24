@@ -101,8 +101,13 @@ export const navigationItems: NavItem[] = [
       },
       {
         id: "admin-academy",
-        title: "إدارة الدفعات والأكاديمية",
+        title: "مركز إدارة الأكاديمية",
         href: "/admin/academy",
+      },
+      {
+        id: "admin-courses",
+        title: "إدارة الكورسات والمحتوى",
+        href: "/admin/academy/courses",
       },
       {
         id: "student-works",

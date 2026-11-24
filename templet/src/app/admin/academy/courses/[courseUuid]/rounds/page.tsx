@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import AdminNavigation from "@/components/admin/AdminNavigation";
 
 interface RoundItem {
   uuid: string;
@@ -142,12 +143,14 @@ export default function CourseRoundsPage({
 
       <section className="section_padding" style={{ backgroundColor: "var(--bg-page)", minHeight: "85vh" }}>
         <div className="container">
-          {/* Breadcrumb Navigation */}
-          <div className="mb-4">
-            <Link href="/admin/academy" className="text-muted small fw-bold text-decoration-none">
-              <i className="fa-solid fa-arrow-right me-1"></i> العودة لمنظومة الدفعات
-            </Link>
-          </div>
+          {/* Admin Navigation */}
+          <AdminNavigation
+            currentSection="courses"
+            breadcrumbs={[
+              { label: "إدارة الكورسات", href: "/admin/academy/courses" },
+              { label: course?.title || "الدفعات التدريبية" },
+            ]}
+          />
 
           {loading ? (
             <div className="card border-0 shadow-sm p-5 text-center rounded-4 mx-auto" style={{ maxWidth: "600px" }}>

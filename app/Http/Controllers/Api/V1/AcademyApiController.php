@@ -2,8 +2,13 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Models\AuditLog;
+use App\Models\Certificate;
+use App\Models\CertificateRequest;
 use App\Models\Course;
 use App\Models\Project;
+use App\Models\QuestionnaireQuestion;
+use App\Models\QuestionnaireSubmission;
 use App\Models\Round;
 use App\Models\RoundEnrollment;
 use App\Models\Session;
@@ -187,40 +192,263 @@ class AcademyApiController extends Controller
      */
     public function adminOverview(Request $request): JsonResponse
     {
-        $totalRounds = Round::count();
-        $activeRounds = Round::where('status', 'active')->count();
-        $draftRounds = Round::where('status', 'draft')->count();
-        $closedRounds = Round::where('status', 'closed')->count();
-        $totalStudents = RoundEnrollment::where('status', 'active')->distinct('user_id')->count('user_id');
-        $totalCapacity = Round::where('status', 'active')->sum('capacity');
-        $activeEnrolled = Round::where('status', 'active')->sum('enrolled_count');
-        $occupancyPct = $totalCapacity > 0 ? (int) round(($activeEnrolled / $totalCapacity) * 100) : 0;
+        $user = $request->user();
+        $isSupervisor = $user->isSupervisor();
 
-        $courses = Course::withCount([
+        // 1. Courses metrics
+        $coursesQuery = Course::query();
+        if (! $isSupervisor) {
+            $coursesQuery->whereIn('courses.id', $user->assignedCourses()->pluck('courses.id'));
+        }
+        $totalCourses = (clone $coursesQuery)->count();
+        $coursesWithActiveRounds = (clone $coursesQuery)->whereHas('rounds', fn ($q) => $q->where('status', 'active'))->count();
+        $coursesWithoutRounds = (clone $coursesQuery)->whereDoesntHave('rounds')->count();
+
+        // 2. Rounds metrics
+        $roundsQuery = Round::query();
+        if (! $isSupervisor) {
+            $roundsQuery->whereIn('course_id', $user->assignedCourses()->pluck('courses.id'));
+        }
+        $totalRounds = (clone $roundsQuery)->count();
+        $activeRounds = (clone $roundsQuery)->where('status', 'active')->count();
+        $draftRounds = (clone $roundsQuery)->where('status', 'draft')->count();
+        $closedRounds = (clone $roundsQuery)->where('status', 'closed')->count();
+        $archivedRounds = (clone $roundsQuery)->where('status', 'archived')->count();
+
+        // 3. Students metrics
+        $scopedRoundIds = (clone $roundsQuery)->pluck('id');
+        $roundStudentsCount = RoundEnrollment::whereIn('round_id', $scopedRoundIds)
+            ->where('status', 'active')
+            ->distinct('user_id')
+            ->count('user_id');
+
+        $legacyStudentsCount = 0;
+        if ($isSupervisor) {
+            $legacyStudentsCount = DB::table('course_user')->where('status', 'active')->distinct('user_id')->count('user_id');
+        } else {
+            $assignedCourseIds = $user->assignedCourses()->pluck('courses.id');
+            $legacyStudentsCount = DB::table('course_user')
+                ->whereIn('course_id', $assignedCourseIds)
+                ->where('status', 'active')
+                ->distinct('user_id')
+                ->count('user_id');
+        }
+
+        $totalCapacity = (clone $roundsQuery)->where('status', 'active')->sum('capacity');
+        $activeEnrolled = (clone $roundsQuery)->where('status', 'active')->sum('enrolled_count');
+        $occupancyPct = $totalCapacity > 0 ? (int) round(($activeEnrolled / $totalCapacity) * 100) : 0;
+        $totalRegisteredStudents = User::where('is_admin', false)->count();
+
+        // 4. Graduation Projects metrics
+        $submissionsQuery = StudentProjectSubmission::whereIn('round_id', $scopedRoundIds);
+        $pendingProjectReviews = (clone $submissionsQuery)->whereIn('status', ['submitted', 'under_review', 'resubmitted'])->count();
+        $approvedProjects = (clone $submissionsQuery)->where('status', 'approved')->count();
+        $publishedProjects = (clone $submissionsQuery)->where('is_published_to_works', true)->count();
+        $changesRequestedProjects = (clone $submissionsQuery)->where('status', 'rejected')->count();
+
+        // 5. Certificates & Claims metrics
+        $certRequestsQuery = CertificateRequest::whereIn('round_id', $scopedRoundIds);
+        $pendingCertRequests = (clone $certRequestsQuery)->whereIn('status', ['awaiting_english_name', 'approved', 'processing'])->count();
+        $certificatesQuery = Certificate::whereIn('round_id', $scopedRoundIds);
+        $issuedCertificates = (clone $certificatesQuery)->where('is_active', true)->count();
+        $pendingHistoricalClaims = Certificate::where('is_historical', true)->where('claim_status', 'pending_approval')->count();
+        $approvedHistoricalClaims = Certificate::where('is_historical', true)->where('claim_status', 'approved')->count();
+
+        // 6. Questionnaires metrics
+        $questionnairesQuery = QuestionnaireSubmission::query();
+        if (! $isSupervisor) {
+            $questionnairesQuery->whereIn('course_id', $user->assignedCourses()->pluck('courses.id'));
+        }
+        $totalQuestionnaireSubmissions = (clone $questionnairesQuery)->count();
+
+        // 7. Operational Warnings / Action Items
+        $warnings = [];
+        if ($pendingProjectReviews > 0) {
+            $warnings[] = [
+                'type' => 'warning',
+                'severity' => 'high',
+                'icon' => 'fa-laptop-file',
+                'title' => 'مشاريع تخرج بانتظار المراجعة والاعتماد',
+                'description' => "يوجد {$pendingProjectReviews} مشروع تخرج تم تسليمه ويتطلب قرار المراجعة.",
+                'count' => $pendingProjectReviews,
+                'link' => '/admin/academy/rounds',
+            ];
+        }
+        if ($pendingCertRequests > 0) {
+            $warnings[] = [
+                'type' => 'warning',
+                'severity' => 'high',
+                'icon' => 'fa-award',
+                'title' => 'طلبات إصدار شهادات معلقة',
+                'description' => "يوجد {$pendingCertRequests} طلب إصدار شهادة تخرج معلق يتطلب الاعتماد.",
+                'count' => $pendingCertRequests,
+                'link' => '/admin/academy/certificates',
+            ];
+        }
+        if ($pendingHistoricalClaims > 0) {
+            $warnings[] = [
+                'type' => 'info',
+                'severity' => 'medium',
+                'icon' => 'fa-clock-rotate-left',
+                'title' => 'مطالبات شهادات سابقة تتطلب التحقق',
+                'description' => "يوجد {$pendingHistoricalClaims} مطالبة بشهادة قديمة مرفوعة بانتظار التحقق.",
+                'count' => $pendingHistoricalClaims,
+                'link' => '/admin/academy/certificates',
+            ];
+        }
+
+        // Check for rounds reaching capacity (>= 90%)
+        $nearCapacityRounds = (clone $roundsQuery)
+            ->where('status', 'active')
+            ->where('capacity', '>', 0)
+            ->whereRaw('enrolled_count >= (capacity * 0.9)')
+            ->get();
+        foreach ($nearCapacityRounds as $ncr) {
+            $warnings[] = [
+                'type' => 'notice',
+                'severity' => 'medium',
+                'icon' => 'fa-triangle-exclamation',
+                'title' => "الدفعة {$ncr->round_number} قاربت على الامتلاء",
+                'description' => "نسبة الإشغال في \"{$ncr->title}\" بلغت " . round(($ncr->enrolled_count / $ncr->capacity) * 100) . "% ({$ncr->enrolled_count}/{$ncr->capacity}).",
+                'count' => $ncr->capacity - $ncr->enrolled_count,
+                'link' => "/admin/academy/rounds/{$ncr->uuid}",
+            ];
+        }
+
+        // 8. Recent Administrative Actions (Audit Logs)
+        $recentAuditLogs = AuditLog::with('admin:id,uuid,name,email')
+            ->latest('created_at')
+            ->limit(10)
+            ->get()
+            ->map(function ($log) {
+                return [
+                    'uuid' => $log->uuid,
+                    'action' => $log->action,
+                    'entity_type' => $log->entity_type,
+                    'admin_name' => $log->admin?->name ?? 'مسؤول النظام',
+                    'created_at' => $log->created_at?->toIso8601String(),
+                    'created_at_human' => $log->created_at?->diffForHumans(),
+                ];
+            });
+
+        // 9. Courses list summary
+        $courses = $coursesQuery->withCount([
             'rounds',
             'rounds as active_rounds_count' => fn ($q) => $q->where('status', 'active'),
             'rounds as draft_rounds_count' => fn ($q) => $q->where('status', 'draft'),
+            'rounds as closed_rounds_count' => fn ($q) => $q->where('status', 'closed'),
+            'rounds as archived_rounds_count' => fn ($q) => $q->where('status', 'archived'),
+            'sessions as sessions_count',
+            'users as legacy_students_count' => fn ($q) => $q->where('course_user.status', 'active'),
         ])->latest()->get()->map(function ($c) {
+            $roundIds = $c->rounds()->pluck('id');
+            $roundStudents = RoundEnrollment::whereIn('round_id', $roundIds)
+                ->where('status', 'active')
+                ->distinct('user_id')
+                ->count('user_id');
+
+            $imageUrl = null;
+            if ($c->image_path) {
+                $imageUrl = str_starts_with($c->image_path, 'http')
+                    ? $c->image_path
+                    : (str_starts_with($c->image_path, '/') ? $c->image_path : '/storage/' . ltrim($c->image_path, '/'));
+            }
+
             return [
                 'uuid' => $c->uuid,
                 'title' => $c->title,
                 'description' => $c->description,
+                'price' => (float) $c->price,
+                'image_url' => $imageUrl,
                 'rounds_count' => $c->rounds_count,
                 'active_rounds_count' => $c->active_rounds_count,
                 'draft_rounds_count' => $c->draft_rounds_count,
+                'closed_rounds_count' => $c->closed_rounds_count,
+                'archived_rounds_count' => $c->archived_rounds_count,
+                'sessions_count' => $c->sessions_count,
+                'legacy_students_count' => $c->legacy_students_count,
+                'round_students_count' => $roundStudents,
+                'total_students_count' => (int) $c->legacy_students_count + $roundStudents,
             ];
         });
 
         return response()->json([
+            'is_supervisor' => (bool) $isSupervisor,
             'stats' => [
+                // Rounds
                 'total_rounds' => $totalRounds,
                 'active_rounds' => $activeRounds,
                 'draft_rounds' => $draftRounds,
                 'closed_rounds' => $closedRounds,
-                'total_students' => $totalStudents,
+                'archived_rounds' => $archivedRounds,
+                // Courses
+                'total_courses' => $totalCourses,
+                'courses_with_active_rounds' => $coursesWithActiveRounds,
+                'courses_without_rounds' => $coursesWithoutRounds,
+                // Students & Capacity
+                'round_students_count' => $roundStudentsCount,
+                'legacy_students_count' => $legacyStudentsCount,
+                'total_students' => $roundStudentsCount + $legacyStudentsCount,
+                'total_registered_students' => $totalRegisteredStudents,
+                'total_capacity' => $totalCapacity,
+                'active_enrolled' => $activeEnrolled,
                 'occupancy_pct' => $occupancyPct,
+                // Projects
+                'pending_project_reviews' => $pendingProjectReviews,
+                'approved_projects' => $approvedProjects,
+                'published_projects' => $publishedProjects,
+                'changes_requested_projects' => $changesRequestedProjects,
+                // Certificates
+                'pending_certificate_requests' => $pendingCertRequests,
+                'issued_certificates' => $issuedCertificates,
+                'pending_historical_claims' => $pendingHistoricalClaims,
+                'approved_historical_claims' => $approvedHistoricalClaims,
+                // Questionnaires
+                'total_questionnaire_submissions' => $totalQuestionnaireSubmissions,
             ],
+            'warnings' => $warnings,
+            'recent_audit_logs' => $recentAuditLogs,
             'courses' => $courses,
+        ]);
+    }
+
+    /**
+     * Audit logs list endpoint for administrators.
+     */
+    public function auditLogs(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user->isSupervisor()) {
+            return response()->json([
+                'message' => 'سجل التدقيق متاح فقط للمشرف العام.',
+            ], 403);
+        }
+
+        $logs = AuditLog::with('admin:id,uuid,name,email')
+            ->latest('created_at')
+            ->limit(50)
+            ->get()
+            ->map(function ($log) {
+                return [
+                    'uuid' => $log->uuid,
+                    'action' => $log->action,
+                    'entity_type' => $log->entity_type,
+                    'entity_id' => $log->entity_id,
+                    'old_values' => $log->old_values,
+                    'new_values' => $log->new_values,
+                    'ip_address' => $log->ip_address,
+                    'admin' => $log->admin ? [
+                        'uuid' => $log->admin->uuid,
+                        'name' => $log->admin->name,
+                        'email' => $log->admin->email,
+                    ] : null,
+                    'created_at' => $log->created_at?->toIso8601String(),
+                    'created_at_human' => $log->created_at?->diffForHumans(),
+                ];
+            });
+
+        return response()->json([
+            'logs' => $logs,
         ]);
     }
 

@@ -109,6 +109,7 @@ Route::prefix('admin')->group(function () {
 
     Route::prefix('academy')->name('admin.academy.')->group(function () {
         Route::get('/', fn () => redirect()->away(LegacyRedirectService::frontendUrl('admin/academy')))->name('index');
+        Route::get('/courses', fn () => redirect()->away(LegacyRedirectService::frontendUrl('admin/academy/courses')))->name('courses');
         Route::get('/certificates', fn () => redirect()->away(LegacyRedirectService::frontendUrl('admin/academy/certificates')))->name('certificates');
 
         // Course rounds list deep link

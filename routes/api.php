@@ -100,6 +100,19 @@ Route::prefix('v1/invitations')->group(function () {
 
 // Admin V1 Endpoints (Global Supervisor & Scoped Course Admins)
 Route::prefix('v1/admin')->middleware(['auth:sanctum,web', \App\Http\Middleware\AdminMiddleware::class])->group(function () {
+    // Course Management (CRUD, Sessions & Catalog Comparison)
+    Route::get('/courses', [\App\Http\Controllers\Api\V1\Admin\CourseController::class, 'index'])->name('api.v1.admin.courses.index');
+    Route::post('/courses', [\App\Http\Controllers\Api\V1\Admin\CourseController::class, 'store'])->name('api.v1.admin.courses.store');
+    Route::get('/courses/catalog-compare', [\App\Http\Controllers\Api\V1\Admin\CourseController::class, 'catalogCompare'])->name('api.v1.admin.courses.catalog_compare');
+    Route::get('/courses/{course}', [\App\Http\Controllers\Api\V1\Admin\CourseController::class, 'show'])->name('api.v1.admin.courses.show');
+    Route::put('/courses/{course}', [\App\Http\Controllers\Api\V1\Admin\CourseController::class, 'update'])->name('api.v1.admin.courses.update');
+    Route::delete('/courses/{course}', [\App\Http\Controllers\Api\V1\Admin\CourseController::class, 'destroy'])->name('api.v1.admin.courses.destroy');
+    Route::get('/courses/{course}/sessions', [\App\Http\Controllers\Api\V1\Admin\CourseController::class, 'sessions'])->name('api.v1.admin.courses.sessions.index');
+    Route::post('/courses/{course}/sessions', [\App\Http\Controllers\Api\V1\Admin\CourseController::class, 'storeSession'])->name('api.v1.admin.courses.sessions.store');
+    Route::put('/courses/{course}/sessions/{session}', [\App\Http\Controllers\Api\V1\Admin\CourseController::class, 'updateSession'])->name('api.v1.admin.courses.sessions.update');
+    Route::delete('/courses/{course}/sessions/{session}', [\App\Http\Controllers\Api\V1\Admin\CourseController::class, 'destroySession'])->name('api.v1.admin.courses.sessions.destroy');
+    Route::post('/courses/{course}/sessions/reorder', [\App\Http\Controllers\Api\V1\Admin\CourseController::class, 'reorderSessions'])->name('api.v1.admin.courses.sessions.reorder');
+
     // Course Rounds & Course Admins
     Route::get('/courses/{course}/rounds', [\App\Http\Controllers\Api\V1\Admin\RoundController::class, 'index'])->name('api.v1.admin.courses.rounds.index');
     Route::post('/courses/{course}/rounds', [\App\Http\Controllers\Api\V1\Admin\RoundController::class, 'store'])->name('api.v1.admin.courses.rounds.store');
@@ -210,6 +223,7 @@ Route::prefix('v1/admin')->middleware(['auth:sanctum,web', \App\Http\Middleware\
     Route::get('/academy/overview', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'adminOverview'])->name('api.v1.admin.academy.overview');
     Route::get('/courses/{course}/details', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'courseDetails'])->name('api.v1.admin.courses.details');
     Route::get('/students', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'studentsList'])->name('api.v1.admin.students.list');
+    Route::get('/audit-logs', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'auditLogs'])->name('api.v1.admin.audit_logs');
 });
 
 

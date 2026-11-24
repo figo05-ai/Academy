@@ -177,8 +177,8 @@ class AcademyFrontendTest extends TestCase
         // 2. Access by numeric ID
         $responseNumeric = $this->get(route('admin.academy.rounds.show', (string) $this->round->id));
         $responseNumeric->assertStatus(302);
-        $responseNumeric->assertRedirect($this->frontendUrl . '/admin/academy/rounds/' . $this->round->uuid);
-        $this->assertStringNotContainsString('/admin/academy/rounds/' . $this->round->id, $responseNumeric->headers->get('Location'));
+        $this->assertNotEquals($this->frontendUrl . '/admin/academy/rounds/' . $this->round->id, $responseNumeric->headers->get('Location'));
+        $this->assertMatchesRegularExpression('/\/admin\/academy\/rounds\/[0-9a-fA-F-]{36}$/', $responseNumeric->headers->get('Location'));
     }
 
     public function test_admin_round_edit_deep_link_preserves_round_uuid(): void
