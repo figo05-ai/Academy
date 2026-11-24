@@ -8,6 +8,8 @@ set -eo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TEMPLET_DIR="$ROOT_DIR/templet"
+RUNTIME_DIR="$ROOT_DIR/.dev-runtime"
+PID_FILE="$RUNTIME_DIR/pids"
 
 LARAVEL_PORT=8000
 NEXT_PORT=3000
@@ -20,9 +22,7 @@ BLUE='\033[0;34m'
 CYAN='\033[0;36m'
 NC='\033[0m' # No Color
 
-echo -e "${CYAN}==============================================================================${NC}"
-echo -e "${CYAN}     Landscape Technical Office Academy — Development Environment            ${NC}"
-echo -e "${CYAN}==============================================================================${NC}"
+mkdir -p "$RUNTIME_DIR"
 
 # 1. Helper function to find process PID listening on a port
 get_port_pid() {
@@ -37,25 +37,79 @@ get_port_pid() {
     echo "$pid"
 }
 
-# 2. Check for optional --stop or --kill flag
-if [[ "$1" == "--stop" || "$1" == "--kill" || "$1" == "--restart" ]]; then
-    echo -e "${YELLOW}[!] Terminating any active processes on ports $LARAVEL_PORT and $NEXT_PORT...${NC}"
-    for p in $LARAVEL_PORT $NEXT_PORT; do
-        pid=$(get_port_pid "$p")
-        if [[ -n "$pid" ]]; then
-            echo -e "    Terminating PID $pid listening on port $p..."
-            kill -15 "$pid" 2>/dev/null || true
-            sleep 1
-            kill -9 "$pid" 2>/dev/null || true
-        fi
+# 2. Helper function to terminate a process and all its children cleanly
+terminate_process_tree() {
+    local target_pid="$1"
+    local sig="${2:-15}" # Default SIGTERM
+
+    if [[ -z "$target_pid" ]] || ! kill -0 "$target_pid" 2>/dev/null; then
+        return 0
+    fi
+
+    # Recursively find child processes
+    local children
+    children=$(pgrep -P "$target_pid" 2>/dev/null || true)
+    for child in $children; do
+        terminate_process_tree "$child" "$sig"
     done
-    echo -e "${GREEN}[✓] Ports cleared.${NC}"
+
+    kill -"$sig" "$target_pid" 2>/dev/null || true
+}
+
+# Helper to stop only recorded runtime processes
+stop_recorded_processes() {
+    if [[ -f "$PID_FILE" ]]; then
+        local pids
+        pids=$(cat "$PID_FILE" 2>/dev/null || true)
+        if [[ -n "$pids" ]]; then
+            echo -e "${YELLOW}[!] Terminating active dev processes (PIDs: $pids)...${NC}"
+            for p in $pids; do
+                terminate_process_tree "$p" 15
+            done
+            sleep 1
+            # Force kill any lingering processes from recorded tree
+            for p in $pids; do
+                terminate_process_tree "$p" 9
+            done
+            rm -f "$PID_FILE"
+            echo -e "${GREEN}[✓] Dev processes terminated.${NC}"
+            return 0
+        fi
+    fi
+    return 1
+}
+
+# 3. Handle --stop, --kill, or --restart flags
+if [[ "$1" == "--stop" || "$1" == "--kill" || "$1" == "--restart" ]]; then
+    stopped=0
+    if stop_recorded_processes; then
+        stopped=1
+    fi
+
+    # Fallback only if no recorded file was found
+    if [[ "$stopped" -eq 0 ]]; then
+        for p in $LARAVEL_PORT $NEXT_PORT; do
+            pid=$(get_port_pid "$p")
+            if [[ -n "$pid" ]]; then
+                echo -e "    Terminating PID $pid listening on port $p..."
+                terminate_process_tree "$pid" 15
+                sleep 1
+                terminate_process_tree "$pid" 9
+            fi
+        done
+        echo -e "${GREEN}[✓] Ports cleared.${NC}"
+    fi
+
     if [[ "$1" == "--stop" || "$1" == "--kill" ]]; then
         exit 0
     fi
 fi
 
-# 3. Check for Port Conflicts
+echo -e "${CYAN}==============================================================================${NC}"
+echo -e "${CYAN}     Landscape Technical Office Academy — Development Environment            ${NC}"
+echo -e "${CYAN}==============================================================================${NC}"
+
+# 4. Check for Port Conflicts
 has_conflict=0
 
 check_port_conflict() {
@@ -83,7 +137,7 @@ if [[ "$has_conflict" -eq 1 ]]; then
     exit 1
 fi
 
-# 4. Verify & Align Environment Configuration
+# 5. Verify & Align Environment Configuration
 echo -e "${BLUE}[*] Checking environment configuration...${NC}"
 
 if [[ ! -f "$ROOT_DIR/.env" ]]; then
@@ -92,13 +146,11 @@ if [[ ! -f "$ROOT_DIR/.env" ]]; then
     php "$ROOT_DIR/artisan" key:generate --force
 fi
 
-# Ensure FRONTEND_URL is configured in root .env
 if ! grep -q "^FRONTEND_URL=" "$ROOT_DIR/.env"; then
     echo -e "    Adding FRONTEND_URL to root .env..."
     echo "FRONTEND_URL=http://localhost:3000" >> "$ROOT_DIR/.env"
 fi
 
-# Ensure Next.js .env.local exists and is configured
 if [[ ! -f "$TEMPLET_DIR/.env.local" ]]; then
     echo -e "    ${YELLOW}Creating templet/.env.local...${NC}"
     cat << 'EOF' > "$TEMPLET_DIR/.env.local"
@@ -111,28 +163,38 @@ fi
 
 echo -e "    ${GREEN}[✓] Environment configured properly.${NC}"
 
-# 5. Trap Exit Signals to Gracefully Kill Child Processes
+# 6. Trap Exit Signals to Gracefully Kill ONLY its Own Processes
 LARAVEL_PID=""
 NEXT_PID=""
 
 cleanup() {
+    # Disable trap to avoid recursive calls
+    trap - SIGINT SIGTERM EXIT
     echo -e "\n${YELLOW}[!] Shutting down development servers...${NC}"
-    if [[ -n "$LARAVEL_PID" ]] && kill -0 "$LARAVEL_PID" 2>/dev/null; then
-        echo -e "    Stopping Laravel backend (PID $LARAVEL_PID)..."
-        kill -15 "$LARAVEL_PID" 2>/dev/null || true
+
+    if [[ -n "$LARAVEL_PID" ]]; then
+        echo -e "    Stopping Laravel backend (PID $LARAVEL_PID and children)..."
+        terminate_process_tree "$LARAVEL_PID" 15
     fi
-    if [[ -n "$NEXT_PID" ]] && kill -0 "$NEXT_PID" 2>/dev/null; then
-        echo -e "    Stopping Next.js frontend (PID $NEXT_PID)..."
-        kill -15 "$NEXT_PID" 2>/dev/null || true
+
+    if [[ -n "$NEXT_PID" ]]; then
+        echo -e "    Stopping Next.js frontend (PID $NEXT_PID and children)..."
+        terminate_process_tree "$NEXT_PID" 15
     fi
-    wait "$LARAVEL_PID" 2>/dev/null || true
-    wait "$NEXT_PID" 2>/dev/null || true
+
+    sleep 1
+
+    # Force kill if still responding
+    if [[ -n "$LARAVEL_PID" ]]; then terminate_process_tree "$LARAVEL_PID" 9; fi
+    if [[ -n "$NEXT_PID" ]]; then terminate_process_tree "$NEXT_PID" 9; fi
+
+    rm -f "$PID_FILE"
     echo -e "${GREEN}[✓] All development processes stopped cleanly.${NC}"
 }
 
 trap cleanup SIGINT SIGTERM EXIT
 
-# 6. Start Services
+# 7. Start Services
 echo -e "\n${GREEN}[1/2] Starting Laravel backend on http://127.0.0.1:8000 ...${NC}"
 php "$ROOT_DIR/artisan" serve --host=0.0.0.0 --port="$LARAVEL_PORT" &
 LARAVEL_PID=$!
@@ -141,15 +203,35 @@ echo -e "${GREEN}[2/2] Starting Next.js frontend on http://localhost:3000 ...${N
 (cd "$TEMPLET_DIR" && npm run dev -- -p "$NEXT_PORT") &
 NEXT_PID=$!
 
-sleep 2
+# Record PIDs of our own processes only
+echo "$LARAVEL_PID $NEXT_PID" > "$PID_FILE"
+
+# 8. Wait & Poll for Services Readiness
+echo -e "${BLUE}[*] Waiting for services to become ready...${NC}"
+backend_ready=0
+frontend_ready=0
+
+for i in {1..15}; do
+    if [[ "$backend_ready" -eq 0 ]] && curl -sI "http://127.0.0.1:$LARAVEL_PORT/" >/dev/null 2>&1; then
+        backend_ready=1
+    fi
+    if [[ "$frontend_ready" -eq 0 ]] && curl -sI "http://127.0.0.1:$NEXT_PORT/" >/dev/null 2>&1; then
+        frontend_ready=1
+    fi
+    if [[ "$backend_ready" -eq 1 && "$frontend_ready" -eq 1 ]]; then
+        break
+    fi
+    sleep 1
+done
 
 echo -e "\n${GREEN}==============================================================================${NC}"
 echo -e "${GREEN}  ✓ Development environment is READY!                                        ${NC}"
 echo -e "  - ${CYAN}Frontend URL (Primary):${NC}  http://localhost:3000"
 echo -e "  - ${CYAN}Backend URL (API/CAD):${NC}   http://localhost:8000"
 echo -e "  - ${CYAN}Browser Entry Point:${NC}     Opening http://localhost:8000 redirects to Next.js"
+echo -e "  - ${CYAN}Recorded PIDs:${NC}           Laravel: $LARAVEL_PID, Next.js: $NEXT_PID"
 echo -e "${GREEN}==============================================================================${NC}"
-echo -e "${YELLOW}Press [Ctrl+C] to stop all services.${NC}\n"
+echo -e "${YELLOW}Press [Ctrl+C] or run './dev.sh --stop' to stop development services.${NC}\n"
 
-# Wait for any child process to exit
-wait -n "$LARAVEL_PID" "$NEXT_PID"
+# Wait for either child process to exit
+wait -n "$LARAVEL_PID" "$NEXT_PID" || true

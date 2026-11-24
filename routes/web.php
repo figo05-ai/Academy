@@ -12,6 +12,7 @@ use App\Http\Controllers\SketchupAuthorizationController;
 use App\Http\Controllers\SketchupDownloadController;
 use App\Http\Middleware\AdminMiddleware;
 use App\Models\User;
+use App\Services\Routing\LegacyRedirectService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -23,106 +24,174 @@ use Illuminate\Support\Facades\Route;
 |
 | The user-facing website and academy frontend is powered by Next.js 16.
 | Opening browser URLs on port 8000 safely redirects users to the Next.js
-| frontend (FRONTEND_URL, default http://localhost:3000) without loops.
+| frontend (FRONTEND_URL, default http://localhost:3000) preserving context
+| (UUIDs) without exposing internal numeric IDs or causing redirect loops.
 |
 */
 
 // Root Entry Point
-Route::get('/', function () {
-    $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000')), '/');
-    return redirect()->away($frontendUrl);
-})->name('home');
+Route::get('/', fn () => redirect()->away(LegacyRedirectService::frontendUrl()))->name('home');
 
 // Authentication Entry Points
-Route::get('/login', function () {
-    $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000')), '/');
-    return redirect()->away($frontendUrl . '/signin');
-})->name('login');
-
-Route::get('/register', function () {
-    $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000')), '/');
-    return redirect()->away($frontendUrl . '/signup');
-})->name('register');
+Route::get('/login', fn () => redirect()->away(LegacyRedirectService::frontendUrl('signin')))->name('login');
+Route::get('/register', fn () => redirect()->away(LegacyRedirectService::frontendUrl('signup')))->name('register');
 
 Route::post('/logout', function (Request $request) {
     Auth::logout();
     $request->session()->invalidate();
     $request->session()->regenerateToken();
-    $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000')), '/');
-    return redirect()->away($frontendUrl . '/signin');
+
+    return redirect()->away(LegacyRedirectService::frontendUrl('signin'));
 })->name('logout');
 
 // Public Academy Pages
-Route::get('/courses', function () {
-    $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000')), '/');
-    return redirect()->away($frontendUrl . '/course-list');
-})->name('courses.index');
+Route::get('/courses', fn () => redirect()->away(LegacyRedirectService::frontendUrl('course-list')))->name('courses.index');
 
-Route::get('/invitation/{token}', function (string $token) {
-    $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000')), '/');
-    return redirect()->away($frontendUrl . '/invitation/' . $token);
-})->name('invitations.web.show');
+Route::get('/courses/{course}', function (mixed $course) {
+    $uuid = LegacyRedirectService::resolveCourseUuid($course);
 
-Route::get('/certificates/verify/{uuid}', function (string $uuid) {
-    $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000')), '/');
-    return redirect()->away($frontendUrl . '/certificates/verify/' . $uuid);
-})->name('certificates.verify.web');
+    return redirect()->away(
+        $uuid
+            ? LegacyRedirectService::frontendUrl('single-course', ['id' => $uuid])
+            : LegacyRedirectService::frontendUrl('course-list')
+    );
+})->name('courses.show');
+
+Route::get('/invitation/{token}', fn (string $token) => redirect()->away(
+    LegacyRedirectService::frontendUrl("invitation/{$token}")
+))->name('invitations.web.show');
+
+Route::get('/certificates/verify/{uuid}', fn (string $uuid) => redirect()->away(
+    LegacyRedirectService::frontendUrl("certificates/verify/{$uuid}")
+))->name('certificates.verify.web');
 
 // Student Dashboard & Pages
 Route::prefix('user')->group(function () {
-    Route::get('/dashboard', function () {
-        $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000')), '/');
-        return redirect()->away($frontendUrl . '/user/dashboard');
-    })->name('user.dashboard');
+    Route::get('/dashboard', fn () => redirect()->away(LegacyRedirectService::frontendUrl('user/dashboard')))->name('user.dashboard');
+    Route::get('/explore-courses', fn () => redirect()->away(LegacyRedirectService::frontendUrl('course-list')))->name('user.explore_courses');
+    Route::get('/my-courses', fn () => redirect()->away(LegacyRedirectService::frontendUrl('user/dashboard')))->name('user.my_courses');
+    Route::get('/certificates', fn () => redirect()->away(LegacyRedirectService::frontendUrl('user/certificates')))->name('user.certificates');
 
-    Route::get('/explore-courses', function () {
-        $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000')), '/');
-        return redirect()->away($frontendUrl . '/course-list');
-    })->name('user.explore_courses');
+    Route::get('/courses/{course}', function (mixed $course) {
+        $uuid = LegacyRedirectService::resolveCourseUuid($course);
 
-    Route::get('/my-courses', function () {
-        $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000')), '/');
-        return redirect()->away($frontendUrl . '/user/dashboard');
-    })->name('user.my_courses');
-
-    Route::get('/courses/{course}', function () {
-        $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000')), '/');
-        return redirect()->away($frontendUrl . '/course-list');
+        return redirect()->away(
+            $uuid
+                ? LegacyRedirectService::frontendUrl('single-course', ['id' => $uuid])
+                : LegacyRedirectService::frontendUrl('course-list')
+        );
     })->name('user.course_details');
+
+    Route::get('/rounds/{round}', function (mixed $round) {
+        $uuid = LegacyRedirectService::resolveRoundUuid($round);
+
+        return redirect()->away(
+            $uuid
+                ? LegacyRedirectService::frontendUrl("user/rounds/{$uuid}/project")
+                : LegacyRedirectService::frontendUrl('user/dashboard')
+        );
+    })->name('user.rounds.show');
+
+    Route::get('/rounds/{round}/project', function (mixed $round) {
+        $uuid = LegacyRedirectService::resolveRoundUuid($round);
+
+        return redirect()->away(
+            $uuid
+                ? LegacyRedirectService::frontendUrl("user/rounds/{$uuid}/project")
+                : LegacyRedirectService::frontendUrl('user/dashboard')
+        );
+    })->name('user.rounds.project');
 });
 
 // Admin Academy Pages
 Route::prefix('admin')->group(function () {
-    Route::get('/', function () {
-        $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000')), '/');
-        return redirect()->away($frontendUrl . '/admin/academy');
-    })->name('admin.index');
+    Route::get('/', fn () => redirect()->away(LegacyRedirectService::frontendUrl('admin/academy')))->name('admin.index');
 
     Route::prefix('academy')->name('admin.academy.')->group(function () {
-        Route::get('/', function () {
-            $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000')), '/');
-            return redirect()->away($frontendUrl . '/admin/academy');
-        })->name('index');
+        Route::get('/', fn () => redirect()->away(LegacyRedirectService::frontendUrl('admin/academy')))->name('index');
+        Route::get('/certificates', fn () => redirect()->away(LegacyRedirectService::frontendUrl('admin/academy/certificates')))->name('certificates');
 
-        Route::get('/courses/{course}/rounds', function () {
-            $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000')), '/');
-            return redirect()->away($frontendUrl . '/admin/academy/courses');
+        // Course rounds list deep link
+        Route::get('/courses/{course}/rounds', function (mixed $course) {
+            $uuid = LegacyRedirectService::resolveCourseUuid($course);
+
+            return redirect()->away(
+                $uuid
+                    ? LegacyRedirectService::frontendUrl("admin/academy/courses/{$uuid}/rounds")
+                    : LegacyRedirectService::frontendUrl('admin/academy')
+            );
         })->name('courses.rounds');
 
-        Route::get('/courses/{course}/rounds/create', function () {
-            $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000')), '/');
-            return redirect()->away($frontendUrl . '/admin/academy/rounds');
+        // Create round under course deep link
+        Route::get('/courses/{course}/rounds/create', function (mixed $course) {
+            $uuid = LegacyRedirectService::resolveCourseUuid($course);
+
+            return redirect()->away(
+                $uuid
+                    ? LegacyRedirectService::frontendUrl("admin/academy/courses/{$uuid}/rounds/create")
+                    : LegacyRedirectService::frontendUrl('admin/academy')
+            );
         })->name('rounds.create');
 
-        Route::get('/rounds/{round}', function () {
-            $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000')), '/');
-            return redirect()->away($frontendUrl . '/admin/academy/rounds');
+        // Course certificate templates deep link
+        Route::get('/courses/{course}/certificate-templates', function (mixed $course) {
+            $uuid = LegacyRedirectService::resolveCourseUuid($course);
+
+            return redirect()->away(
+                $uuid
+                    ? LegacyRedirectService::frontendUrl("admin/academy/courses/{$uuid}/certificate-templates")
+                    : LegacyRedirectService::frontendUrl('admin/academy/certificates')
+            );
+        })->name('courses.templates');
+
+        // Round Hub deep link
+        Route::get('/rounds/{round}', function (mixed $round) {
+            $uuid = LegacyRedirectService::resolveRoundUuid($round);
+
+            return redirect()->away(
+                $uuid
+                    ? LegacyRedirectService::frontendUrl("admin/academy/rounds/{$uuid}")
+                    : LegacyRedirectService::frontendUrl('admin/academy')
+            );
         })->name('rounds.show');
 
-        Route::get('/rounds/{round}/edit', function () {
-            $frontendUrl = rtrim(config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:3000')), '/');
-            return redirect()->away($frontendUrl . '/admin/academy/rounds');
+        // Edit round deep link
+        Route::get('/rounds/{round}/edit', function (mixed $round) {
+            $uuid = LegacyRedirectService::resolveRoundUuid($round);
+
+            return redirect()->away(
+                $uuid
+                    ? LegacyRedirectService::frontendUrl("admin/academy/rounds/{$uuid}/edit")
+                    : LegacyRedirectService::frontendUrl('admin/academy')
+            );
         })->name('rounds.edit');
+
+        // Round submissions / projects review deep link
+        Route::get('/rounds/{round}/projects', function (mixed $round) {
+            $uuid = LegacyRedirectService::resolveRoundUuid($round);
+
+            return redirect()->away(
+                $uuid
+                    ? LegacyRedirectService::frontendUrl("admin/academy/rounds/{$uuid}/projects")
+                    : LegacyRedirectService::frontendUrl('admin/academy')
+            );
+        })->name('rounds.projects');
+
+        // Single submission detail deep link
+        Route::get('/rounds/{round}/projects/{project}', function (mixed $round, mixed $project) {
+            $roundUuid = LegacyRedirectService::resolveRoundUuid($round);
+            $projectUuid = LegacyRedirectService::resolveProjectUuid($project);
+
+            if ($roundUuid && $projectUuid) {
+                return redirect()->away(LegacyRedirectService::frontendUrl("admin/academy/rounds/{$roundUuid}/projects/{$projectUuid}"));
+            }
+
+            if ($roundUuid) {
+                return redirect()->away(LegacyRedirectService::frontendUrl("admin/academy/rounds/{$roundUuid}/projects"));
+            }
+
+            return redirect()->away(LegacyRedirectService::frontendUrl('admin/academy'));
+        })->name('rounds.projects.show');
     });
 });
 

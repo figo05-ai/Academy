@@ -105,7 +105,26 @@ class AutocadDownloadTest extends TestCase
     {
         $response = $this->get('/');
 
+        $response->assertStatus(302);
         $response->assertRedirect(config('app.frontend_url', 'http://localhost:3000'));
+    }
+
+    public function test_autocad_download_missing_file_redirects_back_to_referer_with_session(): void
+    {
+        Storage::fake('public');
+
+        $response = $this->from('http://localhost:3000/autocad/download')->get(route('autocad.download'));
+
+        $response->assertRedirect('http://localhost:3000/autocad/download');
+        $response->assertSessionHas('error', 'AutoCAD Tool installer is currently unavailable for download.');
+        $response->assertSessionHas('active_tab', 4);
+        $response->assertSessionHas('selected_tool', 'autocad');
+    }
+
+    public function test_autocad_controller_version_and_release_constants(): void
+    {
+        $this->assertSame('3.2.1', AutocadDownloadController::CURRENT_VERSION);
+        $this->assertSame('Maktabat_Office_Setup_3.2.1_Licensed.exe', AutocadDownloadController::RELEASE_FILENAME);
     }
 }
 
