@@ -1,5 +1,11 @@
 *.log
+*.sql
+*.sql.gz
+*.tar.gz
 .DS_Store
+/storage/app/backups/
+/storage/app/staging/
+/storage/app/isolated/
 /.dev-runtime/
 .env
 .env.backup
