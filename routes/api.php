@@ -192,6 +192,9 @@ Route::get('v1/projects/files/{fileUuid}', [\App\Http\Controllers\Api\V1\Project
 // Public Showcase Gallery of Approved Projects
 Route::get('v1/gallery/projects', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'publicGallery'])->name('api.v1.gallery.projects');
 
+// Course Content & Legacy Sessions Endpoint
+Route::get('v1/courses/{course}/content', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'courseContent'])->name('api.v1.courses.content');
+
 // Next.js Academy Integration Endpoints
 Route::post('v1/auth/login', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'login'])
     ->middleware('throttle:5,1')

@@ -4,9 +4,11 @@ namespace Tests\Feature;
 
 use App\Models\Certificate;
 use App\Models\Course;
+use App\Models\Project;
 use App\Models\Round;
 use App\Models\RoundEnrollment;
 use App\Models\RoundInvitationLink;
+use App\Models\Session;
 use App\Models\StudentProjectSubmission;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -473,5 +475,57 @@ class AcademyFrontendTest extends TestCase
         $validRes->assertJsonPath('data.student_name_arabic', 'مهندس ديكور');
         $validRes->assertJsonPath('data.student_name_english', 'Landscape Architect');
         $validRes->assertJsonPath('data.is_verified', true);
+    }
+
+    public function test_public_gallery_api_includes_legacy_projects(): void
+    {
+        Project::create([
+            'image_path' => 'projects/test_legacy.jpg',
+            'facebook_link' => 'https://facebook.com/test',
+            'drive_link' => 'https://drive.google.com/test',
+        ]);
+
+        $response = $this->getJson('/api/v1/gallery/projects');
+        $response->assertStatus(200);
+        $data = $response->json('data');
+        $this->assertNotEmpty($data);
+        $this->assertSame('legacy-1', $data[0]['uuid']);
+        $this->assertSame('/storage/projects/test_legacy.jpg', $data[0]['cover_image']['view_url']);
+    }
+
+    public function test_course_content_api_and_drive_link_protection(): void
+    {
+        $session = Session::create([
+            'course_id' => $this->course->id,
+            'title' => 'Lecture 1: Foundations',
+            'category_name' => 'Lectures',
+            'drive_link' => 'https://drive.google.com/test-lecture',
+            'order_number' => 1,
+        ]);
+
+        // 1. Unauthenticated / non-enrolled user sees course info and session titles, but drive_link is protected (null)
+        $anonRes = $this->getJson('/api/v1/courses/' . $this->course->uuid . '/content');
+        $anonRes->assertStatus(200);
+        $anonRes->assertJsonPath('course.title', $this->course->title);
+        $anonRes->assertJsonPath('course.is_enrolled', false);
+        $anonRes->assertJsonPath('course.sessions.0.drive_link', null);
+
+        // 2. Enrolled student receives drive_link access
+        $this->student->courses()->attach($this->course->id, ['status' => 'active']);
+        $enrolledRes = $this->actingAs($this->student)->getJson('/api/v1/courses/' . $this->course->uuid . '/content');
+        $enrolledRes->assertStatus(200);
+        $enrolledRes->assertJsonPath('course.is_enrolled', true);
+        $enrolledRes->assertJsonPath('course.sessions.0.drive_link', 'https://drive.google.com/test-lecture');
+    }
+
+    public function test_student_dashboard_returns_legacy_courses(): void
+    {
+        $this->student->courses()->attach($this->course->id, ['status' => 'active']);
+
+        $res = $this->actingAs($this->student)->getJson('/api/v1/student/dashboard');
+        $res->assertStatus(200);
+        $res->assertJsonPath('stats.active_courses_count', 1);
+        $res->assertJsonPath('legacy_courses.0.uuid', $this->course->uuid);
+        $res->assertJsonPath('legacy_courses.0.title', $this->course->title);
     }
 }

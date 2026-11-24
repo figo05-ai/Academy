@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Models\Course;
+use App\Models\Project;
 use App\Models\Round;
 use App\Models\RoundEnrollment;
+use App\Models\Session;
 use App\Models\StudentProjectSubmission;
 use App\Models\User;
 use App\Services\UserServices\UserLifeCycleService;
@@ -12,7 +14,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class AcademyApiController extends Controller
@@ -143,6 +147,25 @@ class AcademyApiController extends Controller
 
         $activeCoursesCount = $user->courses()->wherePivot('status', 'active')->count();
 
+        $legacyCourses = $user->courses()->get()->map(function ($c) use ($user) {
+            $sessions = Session::where('course_id', $c->id)->orderBy('order_number')->get();
+            $completedSessionIds = DB::table('session_user')
+                ->where('user_id', $user->id)
+                ->where('is_completed', 1)
+                ->pluck('session_id')
+                ->toArray();
+
+            return [
+                'uuid' => $c->uuid,
+                'title' => $c->title,
+                'description' => $c->description,
+                'image_url' => $c->image_path ? '/storage/' . ltrim($c->image_path, '/') : null,
+                'status' => $c->pivot->status ?? 'active',
+                'sessions_count' => $sessions->count(),
+                'completed_sessions_count' => count($completedSessionIds),
+            ];
+        });
+
         return response()->json([
             'student' => [
                 'uuid' => $user->uuid,
@@ -150,6 +173,7 @@ class AcademyApiController extends Controller
                 'email' => $user->email,
             ],
             'round_enrollments' => $roundEnrollments,
+            'legacy_courses' => $legacyCourses,
             'stats' => [
                 'enrolled_rounds_count' => $roundEnrollments->count(),
                 'active_courses_count' => $activeCoursesCount,
@@ -298,8 +322,107 @@ class AcademyApiController extends Controller
             ->filter()
             ->values();
 
+        $legacyProjects = Project::orderBy('id', 'asc')
+            ->get()
+            ->map(function ($proj) {
+                if (! $proj->image_path) {
+                    return null;
+                }
+                $imageUrl = '/storage/' . ltrim($proj->image_path, '/');
+
+                return [
+                    'uuid' => 'legacy-' . $proj->id,
+                    'project_title' => 'مشروع تصميم لاندسكيب احترافي #' . $proj->id,
+                    'student_name' => 'متدرب بأكاديمية المكتب الفني',
+                    'course_title' => 'أعمال ودبلومات الأكاديمية السابقة',
+                    'round_number' => 1,
+                    'published_at' => $proj->created_at?->toIso8601String(),
+                    'cover_image' => [
+                        'uuid' => 'legacy-img-' . $proj->id,
+                        'view_url' => $imageUrl,
+                        'width' => 1920,
+                        'height' => 1080,
+                    ],
+                    'images' => [
+                        [
+                            'uuid' => 'legacy-img-' . $proj->id,
+                            'view_url' => $imageUrl,
+                            'width' => 1920,
+                            'height' => 1080,
+                            'is_cover' => true,
+                            'slot_type' => 'required',
+                        ],
+                    ],
+                    'facebook_link' => $proj->facebook_link,
+                    'drive_link' => $proj->drive_link,
+                ];
+            })
+            ->filter()
+            ->values();
+
+        $allProjects = $projects->concat($legacyProjects)->values();
+
         return response()->json([
-            'data' => $projects,
+            'data' => $allProjects,
+        ]);
+    }
+
+    /**
+     * Retrieve single course public information and sessions.
+     */
+    public function courseContent(Request $request, string $course): JsonResponse
+    {
+        $courseModel = Course::where('uuid', $course)
+            ->orWhere('id', is_numeric($course) ? (int) $course : 0)
+            ->first();
+
+        if (! $courseModel) {
+            return response()->json([
+                'success' => false,
+                'message' => 'الدورة التدريبية غير موجودة.',
+            ], 404);
+        }
+
+        $sessions = Session::where('course_id', $courseModel->id)
+            ->orderBy('order_number')
+            ->get();
+
+        $user = $request->user();
+        $isEnrolled = false;
+        $completedSessionIds = [];
+
+        if ($user) {
+            $isEnrolled = (bool) $user->is_admin || $user->courses()->where('courses.id', $courseModel->id)->exists();
+            $completedSessionIds = DB::table('session_user')
+                ->where('user_id', $user->id)
+                ->where('is_completed', 1)
+                ->pluck('session_id')
+                ->toArray();
+        }
+
+        return response()->json([
+            'success' => true,
+            'course' => [
+                'uuid' => $courseModel->uuid,
+                'title' => $courseModel->title,
+                'description' => $courseModel->description,
+                'price' => (float) $courseModel->price,
+                'image_url' => $courseModel->image_path ? '/storage/' . ltrim($courseModel->image_path, '/') : null,
+                'is_enrolled' => $isEnrolled,
+                'sessions_count' => $sessions->count(),
+                'sessions' => $sessions->map(function ($s) use ($isEnrolled, $completedSessionIds) {
+                    return [
+                        'id' => $s->id,
+                        'order_number' => $s->order_number,
+                        'category_name' => $s->category_name ?? 'المحاضرات',
+                        'title' => $s->title,
+                        'description' => $s->description,
+                        'drive_link' => $isEnrolled ? $s->drive_link : null,
+                        'facebook_group_link' => $isEnrolled ? $s->facebook_group_link : null,
+                        'is_completed' => in_array($s->id, $completedSessionIds),
+                    ];
+                }),
+            ],
         ]);
     }
 }

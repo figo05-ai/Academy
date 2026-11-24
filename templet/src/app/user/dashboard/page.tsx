@@ -40,6 +40,16 @@ interface RoundEnrollmentItem {
   };
 }
 
+interface LegacyCourseItem {
+  uuid: string;
+  title: string;
+  description?: string;
+  image_url?: string | null;
+  status: string;
+  sessions_count: number;
+  completed_sessions_count: number;
+}
+
 interface DashboardData {
   student: {
     uuid: string;
@@ -47,6 +57,7 @@ interface DashboardData {
     email: string;
   };
   round_enrollments: RoundEnrollmentItem[];
+  legacy_courses?: LegacyCourseItem[];
   stats: {
     enrolled_rounds_count: number;
     active_courses_count: number;
@@ -214,6 +225,72 @@ export default function StudentDashboardPage() {
                   </div>
                 </div>
               </div>
+
+              {/* Legacy Enrolled Courses Section */}
+              {data.legacy_courses && data.legacy_courses.length > 0 && (
+                <div className="mb-5">
+                  <div className="d-flex align-items-center justify-content-between mb-4">
+                    <h3 className="fw-black mb-0 d-flex align-items-center gap-2" style={{ color: "var(--brand-primary)" }}>
+                      <i className="fa-solid fa-graduation-cap text-success"></i>
+                      دوراتي التدريبية المباشرة (الاشتراكات السابقة)
+                    </h3>
+                    <span className="badge bg-success-subtle text-success border border-success-subtle px-3 py-1.5 rounded-pill fw-bold">
+                      {data.legacy_courses.length} كورس مفعل
+                    </span>
+                  </div>
+
+                  <div className="row g-4">
+                    {data.legacy_courses.map((course) => (
+                      <div className="col-lg-6" key={course.uuid}>
+                        <div
+                          className="card border-0 shadow-sm p-4 rounded-4 h-100 d-flex flex-column justify-content-between"
+                          style={{ backgroundColor: "#ffffff", border: "1px solid var(--border-color)", borderRadius: "20px" }}
+                        >
+                          <div>
+                            <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
+                              <div>
+                                <span className="badge bg-success bg-opacity-10 text-success px-2.5 py-1 rounded-3 small fw-bold mb-2">
+                                  اشتراك مفعل
+                                </span>
+                                <h4 className="fw-bold mb-1" style={{ color: "var(--brand-primary)" }}>
+                                  {course.title}
+                                </h4>
+                                <p className="text-muted small line-clamp-2 mb-0" style={{ maxHeight: "3.6em", overflow: "hidden" }}>
+                                  {course.description}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div
+                              className="p-3 rounded-3 mb-3 small d-flex justify-content-between align-items-center"
+                              style={{ backgroundColor: "var(--bg-page)", border: "1px solid var(--border-color)" }}
+                            >
+                              <div>
+                                <i className="fa-solid fa-film text-success me-1"></i>
+                                المحاضرات: <strong style={{ color: "var(--brand-primary)" }}>{course.sessions_count} محاضرات</strong>
+                              </div>
+                              <div>
+                                <i className="fa-solid fa-circle-check text-muted me-1"></i>
+                                المنجز: <strong>{course.completed_sessions_count} / {course.sessions_count}</strong>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="pt-2">
+                            <Link
+                              href={`/single-course?id=${course.uuid}`}
+                              className="btn_1 w-100 text-center py-2.5 fw-bold"
+                              style={{ backgroundColor: "var(--brand-action)" }}
+                            >
+                              <i className="fa-solid fa-play me-2"></i> مشاهدة المحاضرات ومواد الدورة
+                            </Link>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Enrolled Cohorts Section Header */}
               <div className="d-flex align-items-center justify-content-between mb-4">
