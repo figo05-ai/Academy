@@ -67,12 +67,14 @@ async function forwardRequest(request: NextRequest, params: { path: string[] }) 
     };
 
     if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
-      // Memory-safe size ceiling check (max 10 files * 20MB + metadata = 220MB)
+      // Configurable upload capacity ceiling (defaults to 500MB to support variable round image requirements at 20MB per file)
       const contentLength = request.headers.get("content-length");
-      const MAX_PAYLOAD_CEILING = 220 * 1024 * 1024;
+      const MAX_PAYLOAD_CEILING = process.env.MAX_UPLOAD_PAYLOAD_BYTES
+        ? parseInt(process.env.MAX_UPLOAD_PAYLOAD_BYTES, 10)
+        : 500 * 1024 * 1024;
       if (contentLength && parseInt(contentLength, 10) > MAX_PAYLOAD_CEILING) {
         return NextResponse.json(
-          { message: "حجم الطلب يتجاوز الحد الأقصى المسموح به (الحد الأقصى 20 ميجابايت لكل صورة)." },
+          { message: "حجم الطلب الإجمالي يتجاوز الحد الأقصى المسموح به لخادم الرفع." },
           { status: 413 }
         );
       }

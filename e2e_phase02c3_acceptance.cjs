@@ -67,8 +67,19 @@ async function clickButtonWithText(page, text) {
 async function run() {
   console.log('================================================================');
   console.log('  STARTING PHASE 02C-3 E2E BROWSER ACCEPTANCE TEST SUITE');
-  console.log('  Certificates, Dynamic Evaluation & Public Verification');
   console.log('================================================================\n');
+
+  // Idempotent test data reset for student 3
+  try {
+    require('child_process').execSync(`php artisan tinker --execute="
+      Illuminate\\\\Support\\\\Facades\\\\DB::table('questionnaire_answers')->delete();
+      Illuminate\\\\Support\\\\Facades\\\\DB::table('questionnaire_submissions')->delete();
+      Illuminate\\\\Support\\\\Facades\\\\DB::table('certificate_download_grants')->where('user_id', 3)->update(['is_used' => 0, 'is_perpetual' => 1]);
+      Illuminate\\\\Support\\\\Facades\\\\DB::table('users')->where('id', 3)->update(['is_english_name_locked' => 0, 'official_english_name' => null]);
+    "`, { cwd: '/mnt/Felo/Projects/Academy', stdio: 'inherit' });
+  } catch (e) {
+    console.warn('[Warning] Reset execution error:', e.message);
+  }
 
   const browser = await puppeteer.launch({
     executablePath: '/usr/bin/brave-browser',
