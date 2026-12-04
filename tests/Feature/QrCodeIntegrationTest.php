@@ -67,9 +67,17 @@ class QrCodeIntegrationTest extends TestCase
         $this->assertStringStartsWith("\x89PNG\r\n\x1a\n", $pngContent);
         $this->assertSame('image/png', $result->getMimeType());
 
-        // Decode the generated PNG
-        $qrcodeReader = new QrReader($pngContent, QrReader::SOURCE_TYPE_BLOB);
-        $decodedText = $qrcodeReader->text();
+        // Decode the generated PNG. Write it to a file first: the blob path in
+        // the decoder behaves differently across GD/Imagick builds in CI.
+        $tmpPng = tempnam(sys_get_temp_dir(), 'academy_qr_') . '.png';
+        file_put_contents($tmpPng, $pngContent);
+
+        try {
+            $qrcodeReader = new QrReader($tmpPng);
+            $decodedText = $qrcodeReader->text();
+        } finally {
+            @unlink($tmpPng);
+        }
 
         $this->assertSame($this->verificationUrl, $decodedText);
     }
@@ -105,9 +113,17 @@ class QrCodeIntegrationTest extends TestCase
 
         $this->assertNotEmpty($pngWithLogo);
 
-        // Decode QR code with embedded logo
-        $qrcodeReader = new QrReader($pngWithLogo, QrReader::SOURCE_TYPE_BLOB);
-        $decodedText = $qrcodeReader->text();
+        // Decode QR code with embedded logo from a file path, matching the
+        // PDF-rendered decoding path used in the regression suite.
+        $tmpLogoPng = tempnam(sys_get_temp_dir(), 'academy_qr_logo_') . '.png';
+        file_put_contents($tmpLogoPng, $pngWithLogo);
+
+        try {
+            $qrcodeReader = new QrReader($tmpLogoPng);
+            $decodedText = $qrcodeReader->text();
+        } finally {
+            @unlink($tmpLogoPng);
+        }
 
         $this->assertSame($this->verificationUrl, $decodedText);
     }
