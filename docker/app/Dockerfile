@@ -63,6 +63,8 @@ ENV COMPOSER_ALLOW_SUPERUSER=1
 COPY composer.json composer.lock ./
 RUN composer install --no-dev --prefer-dist --no-interaction --no-progress --no-scripts --no-autoloader
 COPY . .
+# Build-time package discovery must not require production storage secrets.
+ENV APP_ENV=local
 RUN composer dump-autoload --no-dev --optimize --no-interaction
 
 # Remove unused third-party Swagger Dockerfile from the production image.

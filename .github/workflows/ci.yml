@@ -18,9 +18,11 @@ concurrency:
 
 jobs:
   php-quality:
-    name: PHP 8.3 / Tests / Dependency Audit
+    name: PHP 8.5 / Tests / Dependency Audit
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      APP_ENV: testing
 
     steps:
       - name: Checkout source
@@ -28,13 +30,18 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up PHP 8.3
+      - name: Set up PHP 8.5
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
           extensions: mbstring, xml, pdo_sqlite, sqlite3, pdo_mysql, bcmath, intl, gd, zip
           tools: composer:v2
           coverage: none
+
+      - name: Install PDF inspection tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils
 
       - name: Validate Composer manifests
         run: composer validate --strict

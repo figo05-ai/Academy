@@ -308,20 +308,20 @@ TOD-POC-preview-300dpi.png
 capture_*.cjs
 verify_academy_comprehensive.cjs
 playwright-output.txt
-scratch/
-screenshots/
-test/
-test cre/
-image/
-images/
-photo/
-public/screenshots/
-cer/
-academy_e2e_test
-academy_production_candidate
-academy_production_candidate_test
-backups/
-templet/.dev-runtime
+/scratch/
+/screenshots/
+/test/
+/test cre/
+/image/
+/images/
+/photo/
+/public/screenshots/
+/cer/
+/academy_e2e_test
+/academy_production_candidate
+/academy_production_candidate_test
+/backups/
+/templet/.dev-runtime
 
 # Local database exports and dev runtime
 academy-db.sql

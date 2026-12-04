@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
+use Zxing\QrReader;
 
 class TodCertificateRegressionTest extends TestCase
 {
@@ -131,7 +132,7 @@ class TodCertificateRegressionTest extends TestCase
         $tmp = tempnam(sys_get_temp_dir(), 'tod_qr_regression_') . '.pdf';
         $pngBase = tempnam(sys_get_temp_dir(), 'tod_qr_regression_');
         file_put_contents($tmp, $pdfContent);
-        shell_exec("pdftoppm -png -r 300 -f 1 -l 1 {$tmp} {$pngBase}");
+        shell_exec("pdftoppm -png -r 150 -f 1 -l 1 {$tmp} {$pngBase}");
         $actualPng = $pngBase . '-1.png';
 
         $this->assertFileExists($actualPng, 'Rendered PNG must exist');
@@ -140,7 +141,9 @@ class TodCertificateRegressionTest extends TestCase
         // Page size: 841.89 x 595.28 pts (A4) -> width > height means landscape
         $this->assertStringContainsString('841.89 x 595.28', $info, 'Page must be A4 landscape');
 
-        $qrContent = shell_exec("python3 -c \"from pyzbar.pyzbar import decode; from PIL import Image; print([o.data.decode() for o in decode(Image.open('{$actualPng}'))])\" 2>/dev/null");
+        $qrReader = new QrReader($actualPng);
+        $qrContent = $qrReader->text();
+        $this->assertIsString($qrContent, 'QR must decode to a verification URL');
         $this->assertStringContainsString('certificates/verify/', $qrContent, 'QR must encode verification URL');
         $this->assertStringContainsString($cert->uuid, $qrContent, 'QR URL must contain certificate UUID');
 
