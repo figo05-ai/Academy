@@ -17,7 +17,7 @@ RUN apk add --no-cache \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j2 \
     bcmath exif gd intl pcntl pdo_mysql zip \
-    && pecl install redis-6.2.0 \
+    && pecl install redis \
     && docker-php-ext-enable redis \
     && apk del .build-deps \
     && rm -rf /tmp/pear
