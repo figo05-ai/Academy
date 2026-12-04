@@ -24,6 +24,9 @@ RUN apk add --no-cache \
 
 FROM php:8.5-fpm-alpine3.23 AS php-runtime
 
+# Pull the latest Alpine security patches for the runtime OS packages.
+RUN apk upgrade --no-cache
+
 # Match the existing Contabo production UID/GID.
 # Preserve access to shared public and private storage volumes.
 RUN set -eux; \
