@@ -58,18 +58,18 @@ jobs:
 
           echo "===== TESTING CONTABO SSH ====="
 
-          timeout 45 ssh -T \
-            -i "$KEY_FILE" \
-            -p "$PORT" \
-            -o BatchMode=yes \
-            -o PasswordAuthentication=no \
-            -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=yes \
-            -o ConnectTimeout=15 \
-            "$CONTABO_USERNAME@$CONTABO_HOST" \
-            'test "$(id -un)" = academydeploy &&
-             sudo -n -l /usr/local/sbin/academy-deploy-v2.sh >/dev/null &&
-             echo "SSH and Sudo: PASS"'
+          set +e
+          OUTPUT="$(timeout 45 ssh -T -i "$KEY_FILE" -p "$PORT" -o BatchMode=yes -o PasswordAuthentication=no -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "$CONTABO_USERNAME@$CONTABO_HOST" 'sudo -n /usr/local/sbin/academy-deploy-v2.sh' </dev/null 2>&1)"
+          RC=$?
+          set -e
+
+          if [[ "$RC" -eq 0 ]] || ! grep -Fq '[academy-deploy-v2] STOP: Missing Laravel digest.' <<< "$OUTPUT"; then
+            echo "FAILED: Expected V2 safety gate; SSH exit status=$RC"
+            printf '%s\n' "$OUTPUT" | tail -n 5
+            exit 1
+          fi
+
+          echo "SSH authentication and restricted V2 sudo: PASS"
 
           echo "SUCCESS: CONTABO SSH TEST PASSED"
           echo "No deployment performed."
