@@ -10,7 +10,6 @@ use Endroid\QrCode\QrCode;
 use Endroid\QrCode\RoundBlockSizeMode;
 use Endroid\QrCode\Writer\PngWriter;
 use Endroid\QrCode\Writer\SvgWriter;
-use Zxing\QrReader;
 use Tests\TestCase;
 
 class QrCodeIntegrationTest extends TestCase
@@ -42,6 +41,17 @@ class QrCodeIntegrationTest extends TestCase
         imagedestroy($source);
 
         return $path;
+    }
+
+    private function decodeQrFromPath(string $path): string
+    {
+        $script = 'import sys; from pyzbar.pyzbar import decode; from PIL import Image; print(decode(Image.open(sys.argv[1]))[0].data.decode())';
+        $command = 'python3 -c ' . escapeshellarg($script) . ' ' . escapeshellarg($path) . ' 2>/dev/null';
+        $decoded = shell_exec($command);
+
+        $this->assertIsString($decoded, 'QR decoder must return a value');
+
+        return trim($decoded);
     }
 
     /**
@@ -99,8 +109,7 @@ class QrCodeIntegrationTest extends TestCase
         $tmpPng = $this->writeFlattenedPng($pngContent, 'academy_qr_');
 
         try {
-            $qrcodeReader = new QrReader($tmpPng);
-            $decodedText = $qrcodeReader->text();
+            $decodedText = $this->decodeQrFromPath($tmpPng);
         } finally {
             @unlink($tmpPng);
         }
@@ -144,8 +153,7 @@ class QrCodeIntegrationTest extends TestCase
         $tmpLogoPng = $this->writeFlattenedPng($pngWithLogo, 'academy_qr_logo_');
 
         try {
-            $qrcodeReader = new QrReader($tmpLogoPng);
-            $decodedText = $qrcodeReader->text();
+            $decodedText = $this->decodeQrFromPath($tmpLogoPng);
         } finally {
             @unlink($tmpLogoPng);
         }
