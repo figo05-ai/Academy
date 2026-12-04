@@ -1,0 +1,75 @@
+name: Contabo SSH Smoke Test
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/contabo-ssh-smoke.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  ssh-check:
+    name: Verify Contabo SSH and Sudo
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'ci/verify-contabo-ssh' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Test SSH access without deployment
+        shell: bash
+        env:
+          CONTABO_HOST: ${{ secrets.CONTABO_HOST }}
+          CONTABO_USERNAME: ${{ secrets.CONTABO_USERNAME }}
+          CONTABO_SSH_PORT: ${{ secrets.CONTABO_SSH_PORT }}
+          CONTABO_SSH_KEY: ${{ secrets.CONTABO_SSH_KEY }}
+          CONTABO_KNOWN_HOSTS: ${{ secrets.CONTABO_KNOWN_HOSTS }}
+
+        run: |
+          set -Eeuo pipefail
+          set +x
+
+          : "${CONTABO_HOST:?Missing host}"
+          : "${CONTABO_USERNAME:?Missing username}"
+          : "${CONTABO_SSH_KEY:?Missing SSH key}"
+          : "${CONTABO_KNOWN_HOSTS:?Missing known hosts}"
+
+          if [[ "$CONTABO_USERNAME" != "academydeploy" ]]; then
+            echo "FAILED: Expected academydeploy user"
+            exit 1
+          fi
+
+          PORT="${CONTABO_SSH_PORT:-22}"
+
+          install -d -m 700 "$HOME/.ssh"
+
+          KEY_FILE="$RUNNER_TEMP/academy-ssh-key"
+
+          printf '%s\n' "$CONTABO_SSH_KEY" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+
+          printf '%s\n' "$CONTABO_KNOWN_HOSTS" \
+            > "$HOME/.ssh/known_hosts"
+
+          chmod 600 "$HOME/.ssh/known_hosts"
+
+          ssh-keygen -y -f "$KEY_FILE" >/dev/null
+
+          echo "===== TESTING CONTABO SSH ====="
+
+          set +e
+          OUTPUT="$(timeout 45 ssh -T -i "$KEY_FILE" -p "$PORT" -o BatchMode=yes -o PasswordAuthentication=no -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "$CONTABO_USERNAME@$CONTABO_HOST" 'sudo -n /usr/local/sbin/academy-deploy-v2.sh' </dev/null 2>&1)"
+          RC=$?
+          set -e
+
+          if [[ "$RC" -eq 0 ]] || ! grep -Fq '[academy-deploy-v2] STOP: Missing Laravel digest.' <<< "$OUTPUT"; then
+            echo "FAILED: Expected V2 safety gate; SSH exit status=$RC"
+            printf '%s\n' "$OUTPUT" | tail -n 5
+            exit 1
+          fi
+
+          echo "SSH authentication and restricted V2 sudo: PASS"
+
+          echo "SUCCESS: CONTABO SSH TEST PASSED"
+          echo "No deployment performed."
