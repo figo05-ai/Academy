@@ -34,7 +34,7 @@ IFS= read -r NEXT_IMAGE || die 'Missing Next.js digest.'
 IFS= read -r GHCR_USER || die 'Missing GHCR user.'
 IFS= read -r GHCR_TOKEN || die 'Missing GHCR token.'
 [[ "$PHP_IMAGE" =~ ^ghcr\.io/figo05-ai/academy@sha256:[0-9a-f]{64}$ ]] || die 'PHP image must be an immutable approved digest.'
-[[ "$NEXT_IMAGE" =~ ^ghcr\.io/figo05-ai/academy-next@sha256:[0-9a-f]{64}$ ]] || die 'Next.js image must be an immutable approved digest.'
+[[ "$NEXT_IMAGE" =~ ^ghcr\.io/figo05-ai/academy@sha256:[0-9a-f]{64}$ ]] || die 'Next.js image must be an immutable approved digest.'
 [[ "$GHCR_USER" =~ ^[A-Za-z0-9_.-]{1,100}$ ]] || die 'Invalid GHCR username.'
 [[ -n "$GHCR_TOKEN" ]] || die 'Empty GHCR token.'
 
