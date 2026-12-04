@@ -18,6 +18,33 @@ class QrCodeIntegrationTest extends TestCase
     private string $verificationUrl = 'https://academy.the-technical-office-for-landscaping-works.com/verify/f47ac10b-58cc-4372-a567-0e02b2c3d479';
 
     /**
+     * Flatten the generated PNG onto a white canvas before decoding. Endroid
+     * may emit an alpha channel; GD builds on CI can interpret that differently
+     * from the local build and make the decoder return false.
+     */
+    private function writeFlattenedPng(string $blob, string $prefix): string
+    {
+        $source = imagecreatefromstring($blob);
+        $this->assertNotFalse($source, 'Generated QR PNG must be readable by GD');
+
+        $width = imagesx($source);
+        $height = imagesy($source);
+        $canvas = imagecreatetruecolor($width, $height);
+        $white = imagecolorallocate($canvas, 255, 255, 255);
+        imagefill($canvas, 0, 0, $white);
+        imagealphablending($canvas, true);
+        imagecopy($canvas, $source, 0, 0, 0, 0, $width, $height);
+
+        $path = tempnam(sys_get_temp_dir(), $prefix) . '.png';
+        imagepng($canvas, $path);
+
+        imagedestroy($canvas);
+        imagedestroy($source);
+
+        return $path;
+    }
+
+    /**
      * Test generating SVG QR Code for certificate embedding.
      */
     public function test_svg_qr_code_generation(): void
@@ -67,10 +94,9 @@ class QrCodeIntegrationTest extends TestCase
         $this->assertStringStartsWith("\x89PNG\r\n\x1a\n", $pngContent);
         $this->assertSame('image/png', $result->getMimeType());
 
-        // Decode the generated PNG. Write it to a file first: the blob path in
-        // the decoder behaves differently across GD/Imagick builds in CI.
-        $tmpPng = tempnam(sys_get_temp_dir(), 'academy_qr_') . '.png';
-        file_put_contents($tmpPng, $pngContent);
+        // Decode the generated PNG from a flattened file path. The blob and
+        // alpha-channel paths behave differently across GD builds in CI.
+        $tmpPng = $this->writeFlattenedPng($pngContent, 'academy_qr_');
 
         try {
             $qrcodeReader = new QrReader($tmpPng);
@@ -113,10 +139,9 @@ class QrCodeIntegrationTest extends TestCase
 
         $this->assertNotEmpty($pngWithLogo);
 
-        // Decode QR code with embedded logo from a file path, matching the
-        // PDF-rendered decoding path used in the regression suite.
-        $tmpLogoPng = tempnam(sys_get_temp_dir(), 'academy_qr_logo_') . '.png';
-        file_put_contents($tmpLogoPng, $pngWithLogo);
+        // Decode QR code with embedded logo from a flattened file path,
+        // matching the PDF-rendered decoding path used in the regression suite.
+        $tmpLogoPng = $this->writeFlattenedPng($pngWithLogo, 'academy_qr_logo_');
 
         try {
             $qrcodeReader = new QrReader($tmpLogoPng);
