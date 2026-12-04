@@ -20,7 +20,7 @@ Route::prefix('v1/maxtree')->group(function () {
     Route::get('/download', [MaxtreeDownloadController::class, 'download'])->name('api.v1.maxtree.download');
 
     // Public authentication route (rate limited to 5 login attempts per minute)
-    Route::post(' ', [MaxtreeAuthController::class, 'login'])
+    Route::post('/auth/login', [MaxtreeAuthController::class, 'login'])
         ->middleware('throttle:5,1');
 
     // Protected license & authentication routes
@@ -79,7 +79,7 @@ Route::prefix('v1/maktabat')->group(function () {
 });
 
 // Top-level API download aliases
-Route::get('__', [SketchupDownloadController::class, 'download'])->name('api.sketchup.download');
+Route::get('/sketchup/download', [SketchupDownloadController::class, 'download'])->name('api.sketchup.download');
 Route::get('/maxtree/download', [MaxtreeDownloadController::class, 'download'])->name('api.maxtree.download');
 Route::get('/autocad/download', [AutocadDownloadController::class, 'download'])->name('api.autocad.download');
 Route::get('/maktabat/download', [AutocadDownloadController::class, 'download'])->name('api.maktabat.download');
