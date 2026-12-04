@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ToolItem } from "@/data/tools";
+import { ToolItem } from "@/lib/tools";
+import ToolIcon from "./ToolIcon";
 
 interface ToolDetailHeroProps {
   tool: ToolItem;
@@ -48,53 +49,7 @@ export default function ToolDetailHero({ tool }: ToolDetailHeroProps) {
                 }}
                 aria-hidden="true"
               >
-                {tool.id === "autocad" && (
-                  <svg
-                    width="36"
-                    height="36"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <polygon points="12 2 2 22 8.5 22 10.5 17 13.5 17 15.5 22 22 22 12 2" />
-                    <line x1="10.5" y1="17" x2="13.5" y2="17" />
-                  </svg>
-                )}
-                {tool.id === "sketchup" && (
-                  <svg
-                    width="36"
-                    height="36"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-                    <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-                    <line x1="12" y1="22.08" x2="12" y2="12" />
-                  </svg>
-                )}
-                {tool.id === "3dsmax" && (
-                  <svg
-                    width="36"
-                    height="36"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
-                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
-                    <line x1="12" y1="11" x2="12" y2="17" />
-                  </svg>
-                )}
+                <ToolIcon tool={tool} size={36} />
               </div>
 
               <div className="d-flex align-items-center justify-content-center gap-2 mb-2">
@@ -112,18 +67,18 @@ export default function ToolDetailHero({ tool }: ToolDetailHeroProps) {
             {/* Quick Hero Download & Explore Action */}
             <div className="d-flex flex-wrap align-items-center justify-content-center gap-3">
               <a
-                href={tool.downloadUrl}
-                download={tool.fileName}
+                href={tool.downloadUrl || `/tools/${tool.slug}`}
+                download={tool.downloadUrl ? tool.fileName : undefined}
                 className="tool-action-btn tool-detail-hero-btn"
                 title={`تحميل ${tool.title} الآن`}
               >
                 <i className="fas fa-download tool-btn-icon" aria-hidden="true"></i>
-                <span className="fw-bold">{tool.ctaText}</span>
-                <span className="tool-btn-sub">({tool.fileName.endsWith('.exe') ? 'EXE' : 'RBZ'})</span>
+                <span className="fw-bold">{tool.downloadUrl ? tool.ctaText : 'عرض تفاصيل الأداة'}</span>
+                {tool.downloadUrl && <span className="tool-btn-sub">({tool.fileName.endsWith('.exe') ? 'EXE' : 'RBZ'})</span>}
               </a>
-              <Link href="/signin" className="activation-contact-btn tool-detail-hero-btn">
+              <Link href={`/tools/${tool.slug}/activation`} className="activation-contact-btn tool-detail-hero-btn">
                 <i className="fas fa-user-circle ms-2" aria-hidden="true"></i>
-                <span>تسجيل الدخول للترخيص</span>
+                <span>تفعيل وربط الجهاز</span>
               </Link>
             </div>
           </div>

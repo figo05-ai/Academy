@@ -59,6 +59,19 @@ class InvitationController extends Controller
             $round = $enrollment->round;
             $isDraft = $round->isDraft();
 
+            app(\App\Services\ConsentOutboxService::class)->recordConsent(
+                $user,
+                'round_enrollment_terms',
+                [
+                    'action' => 'invitation_enroll',
+                    'round_id' => $enrollment->round_id,
+                    'round_uuid' => $round->uuid,
+                    'enrollment_id' => $enrollment->id,
+                ],
+                $request->ip(),
+                $request->userAgent()
+            );
+
             return response()->json([
                 'message' => 'Enrolled successfully.',
                 'enrollment' => new RoundEnrollmentResource($enrollment->load(['round', 'user'])),

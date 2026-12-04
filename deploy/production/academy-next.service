@@ -1,0 +1,18 @@
+[Unit]
+Description=Academy Next.js frontend (BFF)
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/academy/templet
+EnvironmentFile=/var/www/academy/templet/.env.production
+ExecStart=/usr/bin/npm start -- -p 3000
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

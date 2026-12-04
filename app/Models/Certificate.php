@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use App\Models\Concerns\HasPublicUuid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -20,7 +21,13 @@ class Certificate extends Model
                 $certificate->issue_date = now()->toDateString();
             }
             if (empty($certificate->issuance_year)) {
-                $certificate->issuance_year = (int) ($certificate->issue_date ? \Carbon\Carbon::parse($certificate->issue_date)->format('Y') : now()->format('Y'));
+                $certificate->issuance_year = (int) ($certificate->issue_date ? Carbon::parse($certificate->issue_date)->format('Y') : now()->format('Y'));
+            }
+        });
+        static::updating(function (Certificate $certificate) {
+            // Preserve issue_date_precision on update
+            if (! empty($certificate->issue_date_precision)) {
+                return;
             }
         });
     }
@@ -74,6 +81,7 @@ class Certificate extends Model
             'numeric_sequence' => 'integer',
             'issue_date' => 'date',
             'issuance_year' => 'integer',
+            'issue_date_precision' => 'string',
             'template_layout_snapshot' => 'array',
             'pdf_generated_at' => 'datetime',
             'is_historical' => 'boolean',
@@ -128,6 +136,7 @@ class Certificate extends Model
             'claimed_by_user_id' => $user->id,
             'claim_requested_at' => now(),
             'claim_request_notes' => $notes,
+            'issue_date_precision' => null,
         ]);
     }
 
@@ -229,11 +238,11 @@ class Certificate extends Model
         return $query->where('is_active', false);
     }
 
-    /**
-     * Generate the next monotonic certificate number and sequence for an issuance year.
-     * The sequence is global and never resets across calendar years.
-     *
-     * @return array{certificate_number: string, numeric_sequence: int, issuance_year: int}
+    /** 
+     * Generate the next monotonic certificate number and sequence for an issuance year. 
+     * The sequence is global and never resets across calendar years. 
+     * 
+     * @return array{certificate_number: string, numeric_sequence: int, issuance_year: int} 
      */
     public static function generateNextCertificateNumber(?int $year = null): array
     {

@@ -66,6 +66,9 @@ class CertificateIssuanceService
                 $this->issueCertificateForRequest($request);
             }
 
+            // One in-app notification per student and course (idempotent).
+            app(CertificateNotificationService::class)->notifyEligibleRequest($request);
+
             return $request;
         });
     }
@@ -126,6 +129,8 @@ class CertificateIssuanceService
             if ($status === 'approved') {
                 $this->issueCertificateForRequest($request);
             }
+
+            app(CertificateNotificationService::class)->notifyEligibleRequest($request);
 
             return $request;
         });
@@ -190,6 +195,8 @@ class CertificateIssuanceService
                 $this->issueCertificateForRequest($request);
             }
 
+            app(CertificateNotificationService::class)->notifyEligibleRequest($request);
+
             return $request;
         });
     }
@@ -228,6 +235,7 @@ class CertificateIssuanceService
                 if (! $req->certificate()->exists()) {
                     $this->issueCertificateForRequest($req);
                 }
+                app(CertificateNotificationService::class)->notifyEligibleRequest($req);
             }
         });
     }
@@ -254,6 +262,13 @@ class CertificateIssuanceService
                 throw ValidationException::withMessages([
                     'official_english_name' => 'Student official English name must be set before certificate issuance.',
                 ]);
+            }
+
+            // Pin the name printed on the certificate. Without this an admin
+            // manual issuance would leave the name editable, letting the
+            // student diverge from an already-issued certificate.
+            if (! $student->is_english_name_locked) {
+                $student->lockOfficialEnglishName($student->official_english_name);
             }
 
             $round = $request->round;
@@ -312,8 +327,11 @@ class CertificateIssuanceService
                 'course_uuid' => $course->uuid,
             ]);
 
-            // Dispatch asynchronous PDF generation job
-            GenerateCertificatePdfJob::dispatch($certificate);
+            // Dispatch asynchronous PDF generation job. It must wait for the
+            // surrounding transaction to commit: a worker consuming the job
+            // immediately cannot resolve the still-uncommitted certificate row
+            // (SerializesModels restores it with firstOrFail).
+            GenerateCertificatePdfJob::dispatch($certificate)->afterCommit();
 
             return $certificate;
         });

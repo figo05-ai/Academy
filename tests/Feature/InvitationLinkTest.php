@@ -31,6 +31,7 @@ class InvitationLinkTest extends TestCase
 
         $this->supervisor = User::factory()->create([
             'is_admin' => true,
+            'is_supervisor' => true,
             'is_active' => true,
         ]);
 

@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
+use App\Services\Routing\LegacyRedirectService;
 use Tests\TestCase;
 
 class AutocadApiTest extends TestCase
@@ -292,8 +293,7 @@ class AutocadApiTest extends TestCase
 
         $this->actingAs($user)
             ->get('/autocad/authorize?code=' . $userCode)
-            ->assertStatus(200)
-            ->assertSee($userCode);
+            ->assertRedirect(LegacyRedirectService::frontendUrl('autocad/authorize', ['code' => $userCode]));
 
         $this->actingAs($user)
             ->post('/autocad/authorize', ['code' => $userCode])

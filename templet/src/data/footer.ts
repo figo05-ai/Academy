@@ -31,10 +31,11 @@ export const footerNavGroups: FooterNavGroup[] = [
   {
     title: "عن المؤسسة",
     links: [
-      { title: "من نحن", href: "#why_choose_us" },
-      { title: "رؤيتنا ورسالتنا", href: "#why_choose_us" },
-      { title: "فريقنا", href: "#top_rating_instructor" },
-      { title: "الأوراق القانونية", disabled: true },
+      { title: "من نحن", href: "/about#who-we-are" },
+      { title: "رؤيتنا ورسالتنا", href: "/about#vision" },
+      { title: "فريقنا", href: "/#top_rating_instructor" },
+      { title: "لماذا تختارنا", href: "/about#why-choose-us" },
+      { title: "الأوراق القانونية", href: "/about#legal" },
     ],
   },
   {
@@ -43,7 +44,7 @@ export const footerNavGroups: FooterNavGroup[] = [
       { title: "تصميم اللاندسكيب", href: "/course-list" },
       { title: "دبلومة المكتب الفني", href: "/course-list" },
       { title: "تصميم شبكات الري", href: "/course-list" },
-      { title: "أعمال المتدربين", href: "#category" },
+      { title: "أعمال المتدربين", href: "/gallery" },
     ],
   },
   {
@@ -51,15 +52,15 @@ export const footerNavGroups: FooterNavGroup[] = [
     links: [
       { title: "تصميم اللاندسكيب", href: "/category" },
       { title: "تصميم شبكات الري", href: "/category" },
-      { title: "سابقة أعمالنا", href: "/category" },
-      { title: "الأدوات الهندسية", disabled: true },
+      { title: "سابقة أعمالنا", href: "/gallery" },
+      { title: "الأدوات الهندسية", href: "/tools" },
     ],
   },
   {
     title: "روابط مهمة",
     links: [
-      { title: "الشهادات", disabled: true },
-      { title: "الاستعلام عن شهادة", disabled: true },
+      { title: "الشهادات", href: "/certificates/claim" },
+      { title: "الاستعلام عن شهادة", href: "/certificates/verify" },
       { title: "تسجيل الدخول", href: "/signin" },
       { title: "تواصل معنا", href: "/contact" },
     ],

@@ -7,6 +7,7 @@ use App\Models\SketchupLicense;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use App\Services\Routing\LegacyRedirectService;
 use Tests\TestCase;
 
 class AdminSketchupLicenseTest extends TestCase
@@ -185,17 +186,13 @@ class AdminSketchupLicenseTest extends TestCase
     }
 
     /**
-     * Test 9: Admin users table page renders SketchUp license button, status cell, and modal.
+     * Test 9: Admin users table page redirects to Next.js Admin Users & CAD Hub.
      */
     public function test_admin_users_page_renders_sketchup_elements(): void
     {
         $response = $this->actingAs($this->admin)
             ->get('/admin/users');
 
-        $response->assertStatus(200)
-            ->assertSee('btn-sketchup-license')
-            ->assertSee('sketchup-license-modal')
-            ->assertSee('sketchup-status-cell')
-            ->assertSee('ترخيص SketchUp');
+        $response->assertRedirect(LegacyRedirectService::frontendUrl('admin/academy/users'));
     }
 }

@@ -31,7 +31,12 @@ class SecurityHeadersMiddleware
         $response->headers->set('Content-Security-Policy', implode('; ', $cspDirectives));
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'no-referrer-when-downgrade');
-        $response->headers->remove('X-Powered-By'); // Remove server-identifying header.
+        // Remove server-identifying headers. The SAPI may re-add X-Powered-By
+        // after the response bag is built, so remove it at the PHP level too.
+        $response->headers->remove('X-Powered-By');
+        if (! headers_sent()) {
+            header_remove('X-Powered-By');
+        }
 
         return $response;
     }

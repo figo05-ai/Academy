@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
                 'name' => 'System Administrator',
                 'password' => Hash::make(env('ADMIN_DEFAULT_PASSWORD', 'SecureAdminPass!' . rand(1000, 9999))),
                 'is_admin' => true,
+                'is_supervisor' => true,
             ]
         );
 

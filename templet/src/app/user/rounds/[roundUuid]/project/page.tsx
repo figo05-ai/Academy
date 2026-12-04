@@ -138,7 +138,11 @@ export default function StudentProjectPage({
         const pageData = res.data;
         setData(pageData);
         if (pageData.requirement && !projectTitle) {
-          setProjectTitle(pageData.requirement.title || "مشروع التخرج المعتمد");
+          const previousTitle = pageData.submission?.latest_revision?.project_title;
+          setProjectTitle(previousTitle || pageData.requirement.title || "مشروع التخرج المعتمد");
+        }
+        if (!studentNotes && pageData.submission?.latest_revision?.student_notes) {
+          setStudentNotes(pageData.submission.latest_revision.student_notes);
         }
       } else {
         setErrorMsg(res.message || "فشل تحميل تفاصيل مشروع التخرج.");
@@ -344,9 +348,9 @@ export default function StudentProjectPage({
                 </span>
                 <span className="text-muted small">{round.course?.title}</span>
               </div>
-              <h2 className="fw-black mb-1" style={{ color: "var(--brand-primary)" }}>
+              <h1 className="fw-black mb-1" style={{ color: "var(--brand-primary)" }}>
                 {requirement?.title || "مشروع التخرج المعتمد"}
-              </h2>
+              </h1>
               <p className="text-muted mb-0 small">
                 {requirement?.description || "المشروع التطبيقي النهائي المعتمد للتخرج واستحقاق شهادة الدبلومة."}
               </p>
@@ -416,7 +420,11 @@ export default function StudentProjectPage({
               <div className="p-3 rounded-3 bg-light border">
                 <div className="text-muted small mb-1">محاولات الإعادة</div>
                 <div className="fw-black fs-5" style={{ color: "var(--brand-action)" }}>
-                  {submission ? `${submission.remaining_resubmissions} متبقية من ${requirement?.max_resubmissions}` : `${requirement?.max_resubmissions} محاولات مسموحة`}
+                  {!requirement
+                    ? "غير مطلوب لهذه الدفعة"
+                    : submission
+                    ? `${submission.remaining_resubmissions} متبقية من ${requirement.max_resubmissions}`
+                    : `${requirement.max_resubmissions} محاولات مسموحة`}
                 </div>
               </div>
             </div>

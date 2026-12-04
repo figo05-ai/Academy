@@ -6,6 +6,12 @@ export interface NavItem {
   futureHref?: string;
   badge?: string;
   dir?: "ltr" | "rtl";
+  /** Shown only when the signed-in student has at least one earned certificate. */
+  requiresCertificateAccess?: boolean;
+  /** Hidden from guests; visible to any signed-in account. */
+  requiresAuth?: boolean;
+  /** Administrative entry point: only accounts with is_admin from the backend. */
+  requiresAdmin?: boolean;
   children?: NavItem[];
 }
 
@@ -39,6 +45,11 @@ export const navigationItems: NavItem[] = [
         id: "services",
         title: "خدماتنا",
         href: "/about#services",
+      },
+      {
+        id: "why-choose-us",
+        title: "لماذا تختارنا",
+        href: "/about#why-choose-us",
       },
       {
         id: "legal",
@@ -93,21 +104,25 @@ export const navigationItems: NavItem[] = [
         id: "student-dashboard",
         title: "لوحة متابعة المتدرب",
         href: "/user/dashboard",
+        requiresAuth: true,
       },
       {
         id: "user-certificates",
         title: "شهاداتي المعتمدة",
         href: "/user/certificates",
+        requiresAdmin: true,
       },
       {
         id: "admin-academy",
         title: "مركز إدارة الأكاديمية",
         href: "/admin/academy",
+        requiresAdmin: true,
       },
       {
         id: "admin-courses",
         title: "إدارة الكورسات والمحتوى",
         href: "/admin/academy/courses",
+        requiresAdmin: true,
       },
       {
         id: "student-works",
@@ -125,11 +140,6 @@ export const navigationItems: NavItem[] = [
         href: "/training#team",
       },
       {
-        id: "why-us-training",
-        title: "لماذا تختارنا؟",
-        href: "/training#why-us",
-      },
-      {
         id: "testimonials",
         title: "تقييمات العملاء",
         href: "/training#reviews",
@@ -138,40 +148,23 @@ export const navigationItems: NavItem[] = [
   },
   {
     id: "design",
-    title: "التصميم",
+    title: "سابقة أعمالنا",
+    href: "/portfolio",
     children: [
-      {
-        id: "portfolio",
-        title: "سابقة أعمالنا",
-        disabled: true,
-        futureHref: "/portfolio",
-        badge: "قريباً",
-      },
       {
         id: "design-landscape",
         title: "تصميم اللاندسكيب",
-        disabled: true,
-        futureHref: "/services/landscape",
-        badge: "قريباً",
+        href: "/portfolio#landscape",
       },
       {
         id: "design-irrigation",
         title: "تصميم شبكات الري",
-        disabled: true,
-        futureHref: "/services/irrigation",
-        badge: "قريباً",
-      },
-      {
-        id: "why-us-design",
-        title: "لماذا تختارنا؟",
-        disabled: true,
-        futureHref: "/design/why-us",
-        badge: "قريباً",
+        href: "/portfolio#irrigation",
       },
       {
         id: "contact-design",
         title: "تواصل معنا",
-        href: "/contact",
+        href: "/portfolio#contact",
       },
     ],
   },
@@ -193,9 +186,9 @@ export const navigationItems: NavItem[] = [
         dir: "ltr",
       },
       {
-        id: "tool-3dsmax",
-        title: "3ds Max Tools",
-        href: "/tools/3ds-max",
+        id: "tool-maxtree",
+        title: "Maxtree Tools",
+        href: "/tools/maxtree",
         dir: "ltr",
       },
     ],
@@ -203,20 +196,17 @@ export const navigationItems: NavItem[] = [
   {
     id: "certificates",
     title: "الشهادات",
+    requiresCertificateAccess: true,
     children: [
       {
         id: "cert-claim",
-        title: "استلم شهادتك",
-        disabled: true,
-        futureHref: "/certificates/claim",
-        badge: "قريباً",
+        title: "استلام الشهادة",
+        href: "/certificates/claim",
       },
       {
         id: "cert-verify",
-        title: "الاستعلام عن شهادة",
-        disabled: true,
-        futureHref: "/certificates/verify",
-        badge: "قريباً",
+        title: "الاستعلام عن الشهادة",
+        href: "/certificates/verify",
       },
     ],
   },

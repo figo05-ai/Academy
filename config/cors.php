@@ -1,5 +1,15 @@
 <?php
 
+// Production trusts only the configured public frontend. Development and test
+// environments additionally allow the local Next.js origins.
+$frontendUrl = env('FRONTEND_URL');
+$allowedOrigins = $frontendUrl ? [$frontendUrl] : [];
+
+if (env('APP_ENV', 'production') !== 'production') {
+    $allowedOrigins[] = 'http://localhost:3000';
+    $allowedOrigins[] = 'http://127.0.0.1:3000';
+}
+
 return [
 
     /*
@@ -19,11 +29,7 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => array_filter([
-        env('FRONTEND_URL', 'http://localhost:3000'),
-        'http://localhost:3000',
-        'http://127.0.0.1:3000',
-    ]),
+    'allowed_origins' => array_values(array_unique($allowedOrigins)),
 
     'allowed_origins_patterns' => [],
 

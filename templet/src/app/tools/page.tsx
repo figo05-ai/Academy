@@ -5,6 +5,7 @@ import ToolsHero from "@/components/tools/ToolsHero";
 import ToolCardsSection from "@/components/tools/ToolCardsSection";
 import ToolsActivationNotice from "@/components/tools/ToolsActivationNotice";
 import ToolsHashScroll from "@/components/tools/ToolsHashScroll";
+import { fetchPublicTools } from "@/lib/tools";
 
 export const metadata: Metadata = {
   title: "الأدوات الهندسية — المكتب الفني لأعمال اللاندسكيب",
@@ -12,25 +13,16 @@ export const metadata: Metadata = {
     "استكشف الأدوات والبرمجيات الهندسية المتاحة للمساعدة في أعمال التصميم والمكتب الفني: أدوات AutoCAD، أدوات SketchUp، وأدوات 3ds Max.",
 };
 
-export default function ToolsPage() {
+export default async function ToolsPage() {
+  const tools = await fetchPublicTools();
+
   return (
     <main className="main-wrapper tools-page-wrapper" dir="rtl">
-      {/* Global Navigation Header */}
       <Header />
-
-      {/* Internal Page Compact Hero */}
       <ToolsHero />
-
-      {/* Verified Engineering Tool Cards Section */}
-      <ToolCardsSection />
-
-      {/* Licensing, Authentication & Quick Start Guide */}
+      <ToolCardsSection tools={tools} />
       <ToolsActivationNotice />
-
-      {/* Global Footer */}
       <Footer />
-
-      {/* Client Hash Scroll Handler */}
       <ToolsHashScroll />
     </main>
   );

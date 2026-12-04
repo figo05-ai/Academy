@@ -20,6 +20,8 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string $name
  * @property string $email
  * @property bool $is_admin
+ * @property bool $is_supervisor
+ * @property bool $can_manage_tools
  * @property bool $is_active
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Course> $courses
  * @property-read \App\Models\MaxtreeLicense|null $maxtreeLicense
@@ -33,6 +35,8 @@ use Laravel\Sanctum\HasApiTokens;
     'email',
     'password',
     'is_admin',
+    'is_supervisor',
+    'can_manage_tools',
     'is_active',
     'google_id',
     'official_english_name',
@@ -57,6 +61,8 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_admin' => 'boolean',
+            'is_supervisor' => 'boolean',
+            'can_manage_tools' => 'boolean',
             'is_active' => 'boolean',
             'is_english_name_locked' => 'boolean',
             'english_name_locked_at' => 'datetime',
@@ -128,7 +134,22 @@ class User extends Authenticatable
      */
     public function isSupervisor(): bool
     {
-        return (bool) $this->is_admin && ! $this->adminCourseAssignments()->exists();
+        return (bool) $this->is_admin && (bool) $this->is_supervisor;
+    }
+
+    /**
+     * Tools CMS access is explicit. Global Supervisors always have it;
+     * other system administrators need the dedicated permission.
+     * Course Admins do not receive it implicitly.
+     */
+    public function canManageTools(): bool
+    {
+        return (bool) $this->is_admin && ($this->isSupervisor() || (bool) $this->can_manage_tools);
+    }
+
+    public function canManageLicensing(): bool
+    {
+        return (bool) $this->is_admin && $this->isSupervisor();
     }
 
     /**

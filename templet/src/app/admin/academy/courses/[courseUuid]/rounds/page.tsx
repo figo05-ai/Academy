@@ -8,6 +8,8 @@ import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import AdminNavigation from "@/components/admin/AdminNavigation";
+import { useFeedback } from "@/components/ui/FeedbackProvider";
+import { EmptyState, ErrorState, LoadingState, PageHeader, PageShell } from "@/components/ui/PagePrimitives";
 
 interface RoundItem {
   uuid: string;
@@ -47,6 +49,7 @@ export default function CourseRoundsPage({
   const { courseUuid } = use(params);
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
+  const feedback = useFeedback();
 
   const [loading, setLoading] = useState(true);
   const [course, setCourse] = useState<CourseDetails | null>(null);
@@ -66,7 +69,7 @@ export default function CourseRoundsPage({
     ]);
 
     if (roundsRes.status === 403 || detailsRes.status === 403) {
-      setErrorMsg("عفواً، ليس لديك صلاحية لإدارة هذا الكورس (403 Forbidden).");
+      setErrorMsg("ليست لديك صلاحية إدارة هذا الكورس. يرجى التأكد من الكورسات المسندة إلى حسابك.");
       setLoading(false);
       return;
     }
@@ -92,7 +95,7 @@ export default function CourseRoundsPage({
         router.push(`/signin?redirect=/admin/academy/courses/${courseUuid}/rounds`);
       } else if (!user.is_admin) {
         setLoading(false);
-        setErrorMsg("عفواً، لا تملك صلاحية المشرف للوصول إلى إدارة الكورسات (403 Forbidden).");
+        setErrorMsg("هذه الصفحة متاحة لمشرفي الأكاديمية فقط. يرجى تسجيل الدخول بحساب لديه صلاحية الإدارة.");
       } else {
         loadData();
       }
@@ -118,7 +121,13 @@ export default function CourseRoundsPage({
   };
 
   const handleRemoveAdmin = async (adminUuid: string) => {
-    if (!confirm("هل أنت متأكد من إلغاء تعيين هذا المدير من الكورس؟")) return;
+    const accepted = await feedback.confirm({
+      title: "إلغاء تعيين مدير الدورة",
+      message: "سيتم إلغاء وصول هذا المدير إلى الدورة. هل تريد المتابعة؟",
+      confirmLabel: "إلغاء التعيين",
+      destructive: true,
+    });
+    if (!accepted) return;
 
     const res = await apiRequest(`/v1/admin/courses/${courseUuid}/admins/${adminUuid}`, {
       method: "DELETE",
@@ -141,8 +150,7 @@ export default function CourseRoundsPage({
     <main className="main-wrapper" dir="rtl">
       <Header />
 
-      <section className="section_padding" style={{ backgroundColor: "var(--bg-page)", minHeight: "85vh" }}>
-        <div className="container">
+      <PageShell className="admin-rounds-page">
           {/* Admin Navigation */}
           <AdminNavigation
             currentSection="courses"
@@ -153,59 +161,36 @@ export default function CourseRoundsPage({
           />
 
           {loading ? (
-            <div className="card border-0 shadow-sm p-5 text-center rounded-4 mx-auto" style={{ maxWidth: "600px" }}>
-              <div className="spinner-border text-success mx-auto mb-3" role="status"></div>
-              <p className="text-muted small">جاري تحميل دفعات الكورس...</p>
-            </div>
+            <LoadingState message="جارٍ تحميل دفعات الكورس..." />
           ) : errorMsg && !course ? (
-            <div className="card border-0 shadow-sm p-5 text-center rounded-4 mx-auto" style={{ maxWidth: "600px" }}>
-              <i className="fa-solid fa-triangle-exclamation text-danger fs-1 mb-3"></i>
-              <h4 className="fw-bold text-danger mb-2">تعذر الوصول إلى الكورس</h4>
-              <p className="text-muted small mb-4">{errorMsg}</p>
-              <Link href="/admin/academy" className="btn_1 mx-auto">
-                العودة للوحة الإدارة
-              </Link>
-            </div>
+            <ErrorState title="تعذر الوصول إلى الكورس" message={errorMsg} actionHref="/admin/academy" actionLabel="العودة للوحة الإدارة" />
           ) : (
             <div>
-              {/* Header Banner */}
-              <div
-                className="card border-0 shadow-sm p-4 p-md-5 rounded-4 mb-4"
-                style={{ backgroundColor: "#ffffff", border: "1px solid var(--border-color)", borderRadius: "24px" }}
-              >
-                <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-                  <div>
-                    <span
-                      className="d-inline-flex align-items-center gap-2 px-3 py-1.5 rounded-pill fw-bold mb-3"
-                      style={{ backgroundColor: "var(--bg-alt)", color: "var(--brand-action)", fontSize: "12px", border: "1px solid var(--accent-mint)" }}
-                    >
-                      <i className="fa-solid fa-book-open"></i> كورس تدريبي معتمد
-                    </span>
-
-                    <h1 className="fw-black mb-2" style={{ color: "var(--brand-primary)", fontSize: "1.85rem" }}>
-                      {course?.title || "دفعات الكورس"}
-                    </h1>
-                    <p className="text-muted small mb-0 max-w-2xl">{course?.description}</p>
-                  </div>
-
-                  <div className="d-flex align-items-center gap-2 flex-wrap">
+              <PageHeader
+                eyebrow="كورس تدريبي معتمد"
+                eyebrowIcon="fa-solid fa-book-open"
+                title={course?.title || "دفعات الكورس"}
+                description={course?.description}
+                meta={<>
+                  <span className="badge bg-light text-dark border">الدفعات: {rounds.length}</span>
+                  <span className="badge bg-success-subtle text-success border border-success-subtle">الجارية: {rounds.filter((r) => r.status === "active").length}</span>
+                </>}
+                actions={<>
                     <Link
                       href={`/admin/academy/courses/${courseUuid}/certificate-templates`}
-                      className="btn btn-outline-warning rounded-pill px-3.5 py-2.5 fw-bold small text-nowrap text-dark shadow-sm"
+                      className="ui-btn ui-btn-secondary"
                       style={{ border: "1px solid #f59e0b" }}
                     >
-                      <i className="fa-solid fa-file-pdf text-danger me-1"></i> قوالب الشهادات
+                      <i className="fa-solid fa-file-pdf text-danger" aria-hidden="true"></i> قوالب الشهادات
                     </Link>
                     <Link
                       href={`/admin/academy/courses/${courseUuid}/rounds/create`}
-                      className="btn_1 px-4 py-2.5 fw-bold small text-nowrap"
-                      style={{ backgroundColor: "var(--brand-action)" }}
+                      className="ui-btn ui-btn-primary"
                     >
-                      <i className="fa-solid fa-plus me-1"></i> إنشاء دفعة جديدة
+                      <i className="fa-solid fa-plus" aria-hidden="true"></i> إنشاء دفعة جديدة
                     </Link>
-                  </div>
-                </div>
-              </div>
+                </>}
+              />
 
               {message && (
                 <div className={`alert alert-${message.type} rounded-3 text-center small mb-4`}>
@@ -390,8 +375,7 @@ export default function CourseRoundsPage({
               </div>
             </div>
           )}
-        </div>
-      </section>
+      </PageShell>
 
       <Footer />
     </main>

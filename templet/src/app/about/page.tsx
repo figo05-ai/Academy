@@ -7,6 +7,7 @@ import AboutWhoWeAre from "@/components/about/AboutWhoWeAre";
 import AboutVision from "@/components/about/AboutVision";
 import AboutMission from "@/components/about/AboutMission";
 import AboutServices from "@/components/about/AboutServices";
+import WhyChooseUsSection from "@/components/about/WhyChooseUsSection";
 import AboutLegal from "@/components/about/AboutLegal";
 import AboutContact from "@/components/about/AboutContact";
 import AboutHashScroll from "@/components/about/AboutHashScroll";
@@ -40,6 +41,9 @@ export default function AboutPage() {
 
       {/* Section 04: خدماتنا */}
       <AboutServices />
+
+      {/* Section 04.5: لماذا تختارنا؟ */}
+      <WhyChooseUsSection />
 
       {/* Section 05: أوراقنا القانونية */}
       <AboutLegal />

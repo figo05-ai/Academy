@@ -8,7 +8,9 @@ class ImportHistoricalCertificateRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return true;
+        $user = $this->user();
+
+        return (bool) ($user && $user->is_admin && $user->isSupervisor());
     }
 
     public function rules(): array

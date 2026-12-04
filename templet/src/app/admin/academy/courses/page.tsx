@@ -8,6 +8,10 @@ import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import AdminNavigation from "@/components/admin/AdminNavigation";
+import { useFeedback } from "@/components/ui/FeedbackProvider";
+import CourseClassificationFields from "@/components/admin/CourseClassificationFields";
+import CourseTopicsFields, { type CourseTopicDraft } from "@/components/admin/CourseTopicsFields";
+import { EmptyState, LoadingState, PageHeader, PageShell } from "@/components/ui/PagePrimitives";
 
 interface CourseItem {
   uuid: string;
@@ -26,6 +30,7 @@ interface CourseItem {
   total_students_count: number;
   sessions_count: number;
   assigned_admins: { uuid: string; name: string; email: string }[];
+  topics?: Array<{ id?: number; title: string; description?: string | null }>;
   can_delete: boolean;
   delete_block_reasons: string[];
   created_at: string;
@@ -44,6 +49,40 @@ interface CatalogComparisonItem {
   existing_course_uuid?: string;
 }
 
+const CATALOG_TRAINING_PROGRAMS: Record<string, "landscape_design" | "technical_office_diploma" | "irrigation"> = {
+  "technical-office-diploma": "technical_office_diploma",
+  "autocad-2d-landscape": "landscape_design",
+  "sketchup-lumion-landscape": "landscape_design",
+  "3dsmax-corona-landscape": "landscape_design",
+  "irrigation-core-package": "irrigation",
+  "irrigation-master-package": "irrigation",
+};
+
+/**
+ * The catalogue keeps its approved cover images in the frontend public folder.
+ * Fetch the file and attach it to the create/update request so the imported
+ * course is not left with an empty image_path.
+ */
+async function catalogImageFile(path: string): Promise<File | null> {
+  try {
+    const clean = path.replace(/^\/+/, "");
+    const res = await fetch(`/${clean}`);
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    const fileName = clean.split("/").pop() || "course-cover";
+    const type =
+      blob.type ||
+      (fileName.endsWith(".webp")
+        ? "image/webp"
+        : fileName.endsWith(".png")
+          ? "image/png"
+          : "image/jpeg");
+    return new File([blob], fileName, { type });
+  } catch {
+    return null;
+  }
+}
+
 interface CourseSession {
   id: number;
   order_number: number;
@@ -54,18 +93,41 @@ interface CourseSession {
   facebook_group_link?: string;
 }
 
+interface CourseListMeta {
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+  from: number | null;
+  to: number | null;
+}
+
+const PAGE_SIZE_OPTIONS = [9, 12, 18, 24];
+
 export default function AdminCoursesPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
+  const feedback = useFeedback();
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
-  // Search, filter, and sort state
+  // Search, filter, sort, and pagination state
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeSearch, setActiveSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [sortBy, setSortBy] = useState("latest");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(9);
+  const [meta, setMeta] = useState<CourseListMeta>({
+    current_page: 1,
+    last_page: 1,
+    per_page: 9,
+    total: 0,
+    from: null,
+    to: null,
+  });
 
   // Catalog comparison state
   const [catalogItems, setCatalogItems] = useState<CatalogComparisonItem[]>([]);
@@ -85,12 +147,21 @@ export default function AdminCoursesPage() {
   const [sessions, setSessions] = useState<CourseSession[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
 
+  const [instructorsList, setInstructorsList] = useState<Array<{ id: number; uuid: string; slug: string; name: string }>>([]);
+
   // Create form state
   const [createForm, setCreateForm] = useState({
     title: "",
     description: "",
     price: "",
     certificate_template: "default",
+    catalog_placement: "general" as "general" | "training_program",
+    training_program: "" as "" | "landscape_design" | "technical_office_diploma" | "irrigation",
+    delivery_mode: "live" as "" | "live" | "offline" | "recorded" | "hybrid",
+    has_digital_content: false,
+    is_published: true,
+    instructor_ids: [] as number[],
+    topics: [] as CourseTopicDraft[],
   });
   const [createImageFile, setCreateImageFile] = useState<File | null>(null);
   const [submittingCreate, setSubmittingCreate] = useState(false);
@@ -101,6 +172,13 @@ export default function AdminCoursesPage() {
     description: "",
     price: "",
     certificate_template: "default",
+    catalog_placement: "general" as "general" | "training_program",
+    training_program: "" as "" | "landscape_design" | "technical_office_diploma" | "irrigation",
+    delivery_mode: "live" as "" | "live" | "offline" | "recorded" | "hybrid",
+    has_digital_content: false,
+    is_published: true,
+    instructor_ids: [] as number[],
+    topics: [] as CourseTopicDraft[],
   });
   const [editImageFile, setEditImageFile] = useState<File | null>(null);
   const [submittingEdit, setSubmittingEdit] = useState(false);
@@ -122,18 +200,30 @@ export default function AdminCoursesPage() {
 
   const isSupervisor = Boolean(user?.is_supervisor ?? true);
 
-  // Load courses from backend
-  const loadCourses = async () => {
+  // Load one page of courses from the backend (server-side pagination)
+  const loadCourses = async (pageToLoad: number = page) => {
     setLoading(true);
     setErrorMsg(null);
     const queryParams = new URLSearchParams();
-    if (searchQuery) queryParams.set("search", searchQuery);
+    if (activeSearch) queryParams.set("search", activeSearch);
     if (statusFilter !== "all") queryParams.set("round_status", statusFilter);
     if (sortBy) queryParams.set("sort_by", sortBy);
+    queryParams.set("per_page", String(pageSize));
+    queryParams.set("page", String(pageToLoad));
 
-    const res = await apiRequest<{ data: CourseItem[] }>(`/v1/admin/courses?${queryParams.toString()}`);
+    const res = await apiRequest<{ data: CourseItem[]; meta: CourseListMeta }>(
+      `/v1/admin/courses?${queryParams.toString()}`
+    );
     if (res.ok && res.data) {
-      setCourses(res.data.data || (res.data as any) || []);
+      const nextMeta = res.data.meta;
+      setCourses(res.data.data || []);
+      if (nextMeta) {
+        setMeta(nextMeta);
+        // If the requested page no longer exists (e.g. after deletion), clamp back.
+        if (pageToLoad > nextMeta.last_page && nextMeta.last_page >= 1) {
+          setPage(nextMeta.last_page);
+        }
+      }
     } else {
       if (res.status === 401) {
         router.push("/signin?redirect=/admin/academy/courses");
@@ -159,25 +249,65 @@ export default function AdminCoursesPage() {
       if (!user) {
         router.push("/signin?redirect=/admin/academy/courses");
       } else if (!user.is_admin) {
-        setErrorMsg("عفواً، لا تملك صلاحية المشرف للوصول إلى إدارة الكورسات (403 Forbidden).");
+        setErrorMsg("لا تملك صلاحية المشرف للوصول إلى إدارة الكورسات. يرجى استخدام حساب إداري مخوّل.");
         setLoading(false);
       } else {
-        loadCourses();
-        loadCatalogComparison();
+        apiRequest<{ data: Array<{ id: number; uuid: string; slug: string; name: string }> }>("/v1/instructors").then((r) => {
+          if (r.ok && Array.isArray(r.data?.data)) {
+            setInstructorsList(r.data.data);
+          }
+        });
+        if (user.is_supervisor) {
+          loadCatalogComparison();
+        }
       }
     }
-  }, [user, authLoading, statusFilter, sortBy]);
+  }, [user, authLoading]);
+
+  // Re-fetch whenever the committed search, filters, sorting, page, or page size change.
+  useEffect(() => {
+    if (authLoading || !user || !user.is_admin) return;
+    loadCourses(page);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, user, activeSearch, statusFilter, sortBy, page, pageSize]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    loadCourses();
+    setPage(1);
+    setActiveSearch(searchQuery.trim());
+  };
+
+  const handleStatusFilterChange = (value: string) => {
+    setPage(1);
+    setStatusFilter(value);
+  };
+
+  const handleSortChange = (value: string) => {
+    setPage(1);
+    setSortBy(value);
+  };
+
+  const handlePageSizeChange = (value: number) => {
+    setPage(1);
+    setPageSize(value);
+  };
+
+  const goToPage = (target: number) => {
+    if (loading) return;
+    const clamped = Math.min(Math.max(target, 1), Math.max(meta.last_page, 1));
+    if (clamped !== meta.current_page) setPage(clamped);
   };
 
   // Handle Course Creation
   const handleCreateCourse = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!createForm.title.trim() || !createForm.description.trim() || !createForm.price) {
-      alert("يرجى إكمال جميع الحقول الإلزامية.");
+      feedback.warning("يرجى إكمال عنوان الدورة ووصفها وسعرها قبل الحفظ.");
+      return;
+    }
+
+    if (createForm.catalog_placement === "training_program" && !createForm.training_program) {
+      feedback.warning("يرجى اختيار برنامج التدريب عند تحديد الكورس ضمن برامج التدريب.");
       return;
     }
 
@@ -187,6 +317,23 @@ export default function AdminCoursesPage() {
     formData.append("description", createForm.description.trim());
     formData.append("price", createForm.price);
     formData.append("certificate_template", createForm.certificate_template || "default");
+    formData.append("catalog_placement", createForm.catalog_placement);
+    if (createForm.catalog_placement === "training_program" && createForm.training_program) {
+      formData.append("training_program", createForm.training_program);
+    }
+    if (createForm.delivery_mode) {
+      formData.append("delivery_mode", createForm.delivery_mode);
+    }
+    formData.append("has_digital_content", createForm.has_digital_content ? "1" : "0");
+    formData.append("is_published", createForm.is_published ? "1" : "0");
+    createForm.instructor_ids.forEach((id) => {
+      formData.append("instructor_ids[]", String(id));
+    });
+    createForm.topics.forEach((topic, index) => {
+      if (!topic.title.trim()) return;
+      formData.append(`topics[${index}][title]`, topic.title.trim());
+      formData.append(`topics[${index}][description]`, topic.description.trim());
+    });
     if (createImageFile) {
       formData.append("image", createImageFile);
     }
@@ -198,22 +345,38 @@ export default function AdminCoursesPage() {
 
     if (res.ok) {
       setSuccessMsg("تم إنشاء الدورة التدريبية بنجاح وحفظها في قاعدة البيانات.");
+      feedback.success("تم إنشاء الدورة التدريبية بنجاح وحفظها في قاعدة البيانات.");
       setShowCreateModal(false);
-      setCreateForm({ title: "", description: "", price: "", certificate_template: "default" });
+      setCreateForm({
+        title: "",
+        description: "",
+        price: "",
+        certificate_template: "default",
+        catalog_placement: "general",
+        training_program: "",
+        delivery_mode: "live",
+        has_digital_content: false,
+        is_published: true,
+        instructor_ids: [],
+        topics: [],
+      });
       setCreateImageFile(null);
       loadCourses();
-      loadCatalogComparison();
+      if (user?.is_supervisor) loadCatalogComparison();
     } else {
-      alert(res.message || "فشل إنشاء الدورة التدريبية.");
+      feedback.error(res.message || "تعذر إنشاء الدورة التدريبية.");
     }
     setSubmittingCreate(false);
   };
 
   // Handle Quick Import from Official Catalog
   const handleImportCatalogCourse = async (item: CatalogComparisonItem) => {
-    if (!confirm(`هل أنت متأكد من استيراد كورس "${item.title}" إلى قاعدة بيانات الأكاديمية؟`)) {
-      return;
-    }
+    const accepted = await feedback.confirm({
+      title: "استيراد دورة من الكتالوج",
+      message: `سيتم إنشاء نسخة من دورة «${item.title}» في قاعدة بيانات الأكاديمية. هل تريد المتابعة؟`,
+      confirmLabel: "استيراد الدورة",
+    });
+    if (!accepted) return;
 
     setImportingId(item.id);
     const formData = new FormData();
@@ -222,6 +385,15 @@ export default function AdminCoursesPage() {
     formData.append("price", item.suggested_price.toString());
     formData.append("certificate_template", "default");
 
+    const trainingProgram = CATALOG_TRAINING_PROGRAMS[item.id];
+    if (trainingProgram) {
+      formData.append("catalog_placement", "training_program");
+      formData.append("training_program", trainingProgram);
+    }
+
+    const cover = item.image_path ? await catalogImageFile(item.image_path) : null;
+    if (cover) formData.append("image", cover);
+
     const res = await apiRequest("/v1/admin/courses", {
       method: "POST",
       body: formData,
@@ -229,22 +401,39 @@ export default function AdminCoursesPage() {
 
     if (res.ok) {
       setSuccessMsg(`تم استيراد كورس "${item.title}" بنجاح إلى قاعدة البيانات.`);
+      feedback.success(`تم استيراد دورة «${item.title}» بنجاح إلى قاعدة البيانات.`);
       loadCourses();
-      loadCatalogComparison();
+      if (user?.is_supervisor) loadCatalogComparison();
     } else {
-      alert(res.message || "فشل استيراد الكورس.");
+      feedback.error(res.message || "تعذر استيراد الدورة.");
     }
     setImportingId(null);
   };
 
   // Open Edit Modal
-  const openEditModal = (course: CourseItem) => {
+  const openEditModal = (course: CourseItem & {
+    catalog_placement?: "general" | "training_program";
+    training_program?: "" | "landscape_design" | "technical_office_diploma" | null;
+    delivery_mode?: "" | "live" | "offline" | "recorded" | "hybrid" | null;
+    has_digital_content?: boolean;
+    is_published?: boolean;
+    instructors?: Array<{ id: number; uuid: string; slug: string; name: string }>;
+  }) => {
     setSelectedCourse(course);
     setEditForm({
       title: course.title,
       description: course.description || "",
       price: course.price.toString(),
       certificate_template: course.certificate_template || "default",
+      catalog_placement: course.catalog_placement || "general",
+      training_program: (course.training_program as "" | "landscape_design" | "technical_office_diploma") || "",
+      delivery_mode: (course.delivery_mode as "" | "live" | "offline" | "recorded" | "hybrid") || "live",
+      has_digital_content: Boolean(course.has_digital_content),
+      is_published: course.is_published !== undefined ? Boolean(course.is_published) : true,
+      instructor_ids: Array.isArray(course.instructors) ? course.instructors.map((i) => i.id) : [],
+      topics: Array.isArray(course.topics)
+        ? course.topics.map((topic) => ({ title: topic.title, description: topic.description || "" }))
+        : [],
     });
     setEditImageFile(null);
     setShowEditModal(true);
@@ -254,6 +443,10 @@ export default function AdminCoursesPage() {
   const handleEditCourse = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedCourse) return;
+    if (editForm.catalog_placement === "training_program" && !editForm.training_program) {
+      feedback.warning("يرجى اختيار برنامج التدريب عند تحديد الكورس ضمن برامج التدريب.");
+      return;
+    }
 
     setSubmittingEdit(true);
     const formData = new FormData();
@@ -262,6 +455,23 @@ export default function AdminCoursesPage() {
     formData.append("description", editForm.description.trim());
     formData.append("price", editForm.price);
     formData.append("certificate_template", editForm.certificate_template || "default");
+    formData.append("catalog_placement", editForm.catalog_placement);
+    if (editForm.catalog_placement === "training_program" && editForm.training_program) {
+      formData.append("training_program", editForm.training_program);
+    }
+    if (editForm.delivery_mode) {
+      formData.append("delivery_mode", editForm.delivery_mode);
+    }
+    formData.append("has_digital_content", editForm.has_digital_content ? "1" : "0");
+    formData.append("is_published", editForm.is_published ? "1" : "0");
+    editForm.instructor_ids.forEach((id) => {
+      formData.append("instructor_ids[]", String(id));
+    });
+    editForm.topics.forEach((topic, index) => {
+      if (!topic.title.trim()) return;
+      formData.append(`topics[${index}][title]`, topic.title.trim());
+      formData.append(`topics[${index}][description]`, topic.description.trim());
+    });
     if (editImageFile) {
       formData.append("image", editImageFile);
     }
@@ -273,10 +483,11 @@ export default function AdminCoursesPage() {
 
     if (res.ok) {
       setSuccessMsg("تم تحديث بيانات الدورة التدريبية بنجاح.");
+      feedback.success("تم تحديث بيانات الدورة التدريبية بنجاح.");
       setShowEditModal(false);
       loadCourses();
     } else {
-      alert(res.message || "فشل تحديث الدورة.");
+      feedback.error(res.message || "تعذر تحديث بيانات الدورة.");
     }
     setSubmittingEdit(false);
   };
@@ -285,7 +496,7 @@ export default function AdminCoursesPage() {
   const handleDeleteCourse = async () => {
     if (!selectedCourse) return;
     if (!selectedCourse.can_delete) {
-      alert("لا يمكن حذف هذه الدورة لوجود ارتباطات تشغيلية مسجلة.");
+      feedback.warning("لا يمكن حذف هذه الدورة لوجود دفعات أو اشتراكات مرتبطة بها. يمكنك أرشفتها بدلاً من الحذف.");
       return;
     }
 
@@ -295,12 +506,13 @@ export default function AdminCoursesPage() {
 
     if (res.ok) {
       setSuccessMsg("تم حذف الدورة التدريبية بنجاح.");
+      feedback.success("تم حذف الدورة التدريبية بنجاح.");
       setShowDeleteModal(false);
       setSelectedCourse(null);
       loadCourses();
-      loadCatalogComparison();
+      if (user?.is_supervisor) loadCatalogComparison();
     } else {
-      alert(res.message || "فشل حذف الدورة.");
+      feedback.error(res.message || "تعذر حذف الدورة.");
     }
   };
 
@@ -334,14 +546,21 @@ export default function AdminCoursesPage() {
       setNewSessionForm({ title: "", category_name: "المحاضرات", description: "", drive_link: "", facebook_group_link: "" });
       loadCourses();
     } else {
-      alert(res.message || "فشل إضافة المحاضرة.");
+      feedback.error(res.message || "تعذر إضافة المحاضرة.");
     }
     setSubmittingSession(false);
   };
 
   // Handle Delete Session
   const handleDeleteSession = async (sessionId: number) => {
-    if (!selectedCourse || !confirm("هل أنت متأكد من حذف هذه المحاضرة؟")) return;
+    if (!selectedCourse) return;
+    const accepted = await feedback.confirm({
+      title: "حذف المحاضرة",
+      message: "سيتم حذف المحاضرة من محتوى الدورة. لا يمكن التراجع عن هذا الإجراء.",
+      confirmLabel: "حذف المحاضرة",
+      destructive: true,
+    });
+    if (!accepted) return;
 
     const res = await apiRequest(`/v1/admin/courses/${selectedCourse.uuid}/sessions/${sessionId}`, {
       method: "DELETE",
@@ -351,7 +570,7 @@ export default function AdminCoursesPage() {
       setSessions((prev) => prev.filter((s) => s.id !== sessionId));
       loadCourses();
     } else {
-      alert(res.message || "فشل حذف المحاضرة.");
+      feedback.error(res.message || "تعذر حذف المحاضرة.");
     }
   };
 
@@ -377,18 +596,26 @@ export default function AdminCoursesPage() {
 
     if (res.ok) {
       setSuccessMsg("تم تعيين مدير الدورة التدريبية بنجاح.");
+      feedback.success("تم تعيين مدير الدورة التدريبية بنجاح.");
       setSelectedAdminUuid("");
       loadCourses();
       setShowAdminsModal(false);
     } else {
-      alert(res.message || "فشل تعيين مدير الكورس.");
+      feedback.error(res.message || "تعذر تعيين مدير الدورة.");
     }
     setSubmittingAdminAssign(false);
   };
 
   // Handle Remove Admin
   const handleRemoveAdmin = async (adminUuid: string) => {
-    if (!selectedCourse || !confirm("هل أنت متأكد من إلغاء تعيين هذا المشرف من الكورس؟")) return;
+    if (!selectedCourse) return;
+    const accepted = await feedback.confirm({
+      title: "إلغاء تعيين مدير الدورة",
+      message: "سيتم إلغاء وصول هذا المدير إلى الدورة. هل تريد المتابعة؟",
+      confirmLabel: "إلغاء التعيين",
+      destructive: true,
+    });
+    if (!accepted) return;
 
     const res = await apiRequest(`/v1/admin/courses/${selectedCourse.uuid}/admins/${adminUuid}`, {
       method: "DELETE",
@@ -396,10 +623,11 @@ export default function AdminCoursesPage() {
 
     if (res.ok) {
       setSuccessMsg("تم إلغاء تعيين المشرف بنجاح.");
+      feedback.success("تم إلغاء تعيين مدير الدورة بنجاح.");
       loadCourses();
       setShowAdminsModal(false);
     } else {
-      alert(res.message || "فشل إلغاء تعيين المشرف.");
+      feedback.error(res.message || "تعذر إلغاء تعيين مدير الدورة.");
     }
   };
 
@@ -407,8 +635,7 @@ export default function AdminCoursesPage() {
     <main className="main-wrapper" dir="rtl">
       <Header />
 
-      <section className="section_padding" style={{ backgroundColor: "var(--bg-page)", minHeight: "85vh" }}>
-        <div className="container">
+      <PageShell className="admin-courses-page">
           {/* Navigation Bar */}
           <AdminNavigation
             currentSection="courses"
@@ -432,48 +659,23 @@ export default function AdminCoursesPage() {
             </div>
           )}
 
-          {/* Action Header Banner */}
-          <div
-            className="card border-0 shadow-sm p-4 p-md-5 rounded-4 mb-4"
-            style={{
-              backgroundColor: "#ffffff",
-              border: "1px solid var(--border-color)",
-              borderRadius: "24px",
-            }}
-          >
-            <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-              <div>
-                <span
-                  className="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill fw-bold mb-2"
-                  style={{
-                    backgroundColor: "var(--bg-alt)",
-                    color: "var(--brand-action)",
-                    fontSize: "12px",
-                    border: "1px solid var(--accent-mint)",
-                  }}
-                >
-                  <i className="fa-solid fa-book-open-reader"></i>
-                  منظومة الكتالوج وإدارة الكورسات
-                </span>
-                <h1 className="fw-black mb-1" style={{ color: "var(--brand-primary)", fontSize: "1.9rem" }}>
-                  إدارة الدورات التدريبية المعتمدة
-                </h1>
-                <p className="text-muted small mb-0">
-                  إدارة المحتوى التدريبي، المحاضرات، أسعار الدورات، المشرفين المعينين، والتحكم بالدفعات المرتبطة.
-                </p>
-              </div>
-
-              <div className="d-flex align-items-center gap-2 flex-wrap">
+          <PageHeader
+            eyebrow="منظومة الكتالوج وإدارة الكورسات"
+            eyebrowIcon="fa-solid fa-book-open-reader"
+            title="إدارة الدورات التدريبية المعتمدة"
+            description="إدارة المحتوى التدريبي والمحاضرات وأسعار الدورات والمشرفين المعينين والدفعات المرتبطة."
+            meta={<span className="badge bg-light text-dark border">إجمالي الدورات: {meta.total}</span>}
+            actions={
+              <>
                 <button
                   type="button"
                   onClick={() => setShowCatalogDrawer(!showCatalogDrawer)}
-                  className="btn btn-outline-success rounded-pill px-3.5 py-2 fw-bold text-nowrap d-flex align-items-center gap-2 shadow-sm"
-                  style={{ fontSize: "13.5px" }}
+                  className="ui-btn ui-btn-secondary"
                 >
-                  <i className="fa-solid fa-layer-group text-success"></i>
+                  <i className="fa-solid fa-layer-group" aria-hidden="true"></i>
                   كتالوج الكورسات المعتمدة
                   {catalogItems.filter((c) => !c.exists_in_database).length > 0 && (
-                    <span className="badge bg-danger rounded-pill ms-1">
+                    <span className="badge bg-danger rounded-pill">
                       {catalogItems.filter((c) => !c.exists_in_database).length} متبقي
                     </span>
                   )}
@@ -483,16 +685,15 @@ export default function AdminCoursesPage() {
                   <button
                     type="button"
                     onClick={() => setShowCreateModal(true)}
-                    className="btn_1 rounded-pill px-4 py-2 fw-bold text-nowrap d-flex align-items-center gap-2 shadow-sm"
-                    style={{ backgroundColor: "var(--brand-action)", fontSize: "13.5px" }}
+                    className="ui-btn ui-btn-primary"
                   >
-                    <i className="fa-solid fa-plus"></i>
+                    <i className="fa-solid fa-plus" aria-hidden="true"></i>
                     إضافة كورس جديد
                   </button>
                 )}
-              </div>
-            </div>
-          </div>
+              </>
+            }
+          />
 
           {/* Official Catalog Drawer (Owner-Approved Comparison) */}
           {showCatalogDrawer && (
@@ -601,39 +802,35 @@ export default function AdminCoursesPage() {
           )}
 
           {/* Search, Filter & Sort Controls */}
-          <div
-            className="card border-0 shadow-sm p-3 p-md-4 rounded-4 mb-4"
-            style={{
-              backgroundColor: "#ffffff",
-              border: "1px solid var(--border-color)",
-            }}
-          >
-            <form onSubmit={handleSearchSubmit} className="row g-3 align-items-center">
+          <div className="auth-card">
+            <form onSubmit={handleSearchSubmit} className="row g-3 align-items-center admin-filter-bar">
               {/* Search Bar */}
-              <div className="col-12 col-md-5">
-                <div className="input-group">
-                  <span className="input-group-text bg-light border-end-0 rounded-start-pill ps-3">
-                    <i className="fa-solid fa-magnifying-glass text-muted"></i>
+              <div className="col-12 col-lg-5 admin-filter-search">
+                <div className="admin-search-group">
+                  <span className="admin-search-icon" aria-hidden="true">
+                    <i className="fa-solid fa-magnifying-glass"></i>
                   </span>
                   <input
                     type="text"
-                    className="form-control bg-light border-start-0 border-end-0 py-2.5"
+                    className="form-control admin-search-input"
                     placeholder="ابحث باسم الكورس أو الوصف..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
+                    aria-label="ابحث باسم الكورس أو الوصف"
                   />
-                  <button type="submit" className="btn btn-success rounded-end-pill px-3 fw-bold" style={{ backgroundColor: "var(--brand-action)" }}>
-                    بحث
+                  <button type="submit" className="admin-search-submit">
+                    <span>بحث</span>
                   </button>
                 </div>
               </div>
 
               {/* Status Filter */}
-              <div className="col-6 col-md-3">
+              <div className="col-6 col-lg-3">
                 <select
-                  className="form-select py-2.5 rounded-pill bg-light"
+                  className="form-select rounded-pill bg-light"
                   value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
+                  onChange={(e) => handleStatusFilterChange(e.target.value)}
+                  aria-label="تصفية حسب حالة الدفعات"
                 >
                   <option value="all">كل الحالات للدفعات</option>
                   <option value="active">يحتوي على دفعات نشطة</option>
@@ -644,11 +841,12 @@ export default function AdminCoursesPage() {
               </div>
 
               {/* Sorting */}
-              <div className="col-6 col-md-4">
+              <div className="col-6 col-lg-4">
                 <select
-                  className="form-select py-2.5 rounded-pill bg-light"
+                  className="form-select rounded-pill bg-light"
                   value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value)}
+                  onChange={(e) => handleSortChange(e.target.value)}
+                  aria-label="ترتيب الكورسات"
                 >
                   <option value="latest">الأحدث أولاً</option>
                   <option value="oldest">الأقدم أولاً</option>
@@ -663,32 +861,20 @@ export default function AdminCoursesPage() {
 
           {/* Courses List */}
           {loading ? (
-            <div className="card border-0 shadow-sm p-5 text-center rounded-4 mx-auto" style={{ maxWidth: "600px" }}>
-              <div className="spinner-border text-success mx-auto mb-3" role="status"></div>
-              <p className="text-muted small">جاري تحميل قائمة الكورسات من MySQL...</p>
-            </div>
+            <LoadingState message="جارٍ تحميل قائمة الدورات..." />
           ) : courses.length === 0 ? (
-            <div className="card border-0 shadow-sm p-5 text-center rounded-4 mx-auto" style={{ maxWidth: "600px" }}>
-              <i className="fa-solid fa-folder-open text-muted fs-1 mb-3"></i>
-              <h4 className="fw-bold mb-2">لا توجد كورسات مطابقة</h4>
-              <p className="text-muted small mb-4">لم يتم العثور على كورسات تطابق معايير البحث أو التصفية المحددة.</p>
-              {isSupervisor && (
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(true)}
-                  className="btn_1 mx-auto"
-                  style={{ backgroundColor: "var(--brand-action)" }}
-                >
-                  إضافة كورس جديد
-                </button>
-              )}
-            </div>
+            <EmptyState
+              title="لا توجد دورات مطابقة"
+              description="لم يتم العثور على دورات تطابق معايير البحث أو التصفية المحددة."
+              icon="fa-folder-open"
+              action={isSupervisor ? <button type="button" onClick={() => setShowCreateModal(true)} className="ui-btn ui-btn-primary">إضافة كورس جديد</button> : undefined}
+            />
           ) : (
-            <div className="row g-4">
+            <div className="admin-course-grid">
               {courses.map((course) => (
-                <div key={course.uuid} className="col-md-6 col-lg-4">
+                <div key={course.uuid} className="admin-course-grid-item">
                   <div
-                    className="card border-0 shadow-sm rounded-4 h-100 d-flex flex-column justify-content-between overflow-hidden"
+                    className="card border-0 shadow-sm rounded-4 h-100 d-flex flex-column overflow-hidden admin-course-card"
                     style={{
                       backgroundColor: "#ffffff",
                       border: "1px solid var(--border-color)",
@@ -696,21 +882,25 @@ export default function AdminCoursesPage() {
                     }}
                   >
                     {/* Course Card Thumbnail & Badges */}
-                    <div className="position-relative" style={{ height: "180px", backgroundColor: "#e2e8e5" }}>
+                    <div className="position-relative admin-course-media">
+                      <div className="admin-course-media-fallback">
+                        <span className="admin-course-media-icon"><i className="fa-solid fa-graduation-cap" aria-hidden="true"></i></span>
+                        <span>دورة تدريبية</span>
+                      </div>
                       {course.image_url ? (
                         <img
                           src={course.image_url}
                           alt={course.title}
-                          className="w-100 h-100 object-fit-cover"
+                          className="admin-course-media-img"
+                          loading="lazy"
+                          onLoad={(e) => {
+                            e.currentTarget.previousElementSibling?.classList.add("is-hidden");
+                          }}
                           onError={(e) => {
-                            (e.target as HTMLElement).style.display = "none";
+                            e.currentTarget.style.display = "none";
                           }}
                         />
-                      ) : (
-                        <div className="w-100 h-100 d-flex align-items-center justify-content-center text-muted">
-                          <i className="fa-solid fa-book-open fs-1"></i>
-                        </div>
-                      )}
+                      ) : null}
 
                       {/* Price Badge */}
                       <span
@@ -731,8 +921,8 @@ export default function AdminCoursesPage() {
                     </div>
 
                     {/* Course Details */}
-                    <div className="p-4 flex-grow-1 d-flex flex-column justify-content-between">
-                      <div>
+                    <div className="p-4 flex-grow-1 d-flex flex-column admin-course-body">
+                      <div className="admin-course-copy">
                         {/* Rounds & Students Chips */}
                         <div className="d-flex flex-wrap gap-1.5 mb-2.5">
                           <span className="badge bg-light text-muted border px-2 py-1 rounded-2" style={{ fontSize: "11px" }}>
@@ -753,32 +943,32 @@ export default function AdminCoursesPage() {
                           </span>
                         </div>
 
-                        <h4 className="fw-bold mb-2" style={{ color: "var(--brand-primary)", fontSize: "1.2rem" }}>
+                        <h4 className="admin-course-title" title={course.title}>
                           {course.title}
                         </h4>
-                        <p className="text-muted small mb-3 text-truncate-3" style={{ fontSize: "13px", lineHeight: "1.6" }}>
+                        <p className="admin-course-description" title={course.description || undefined}>
                           {course.description || "برنامج تدريبي متخصص من أكاديمية المكتب الفني لأعمال اللاندسكيب."}
                         </p>
 
                         {/* Assigned Admins */}
-                        {course.assigned_admins.length > 0 && (
-                          <div className="mb-3 p-2 rounded-3 bg-light" style={{ fontSize: "11.5px" }}>
-                            <span className="text-muted fw-bold d-block mb-1">
-                              <i className="fa-solid fa-user-shield me-1 text-success"></i> المشرفون:
-                            </span>
-                            <div className="d-flex flex-wrap gap-1">
-                              {course.assigned_admins.map((adm) => (
-                                <span key={adm.uuid} className="badge bg-white text-dark border px-2 py-0.5 rounded-pill">
-                                  {adm.name}
-                                </span>
-                              ))}
-                            </div>
+                        <div className="admin-course-admins mb-3 p-2 rounded-3 bg-light">
+                          <span className="text-muted fw-bold d-block mb-1">
+                            <i className="fa-solid fa-user-shield me-1 text-success"></i> المشرفون:
+                          </span>
+                          <div className="d-flex flex-wrap gap-1">
+                            {course.assigned_admins.length > 0 ? course.assigned_admins.map((adm) => (
+                              <span key={adm.uuid} className="badge bg-white text-dark border px-2 py-0.5 rounded-pill">
+                                {adm.name}
+                              </span>
+                            )) : (
+                              <span className="text-muted" style={{ fontSize: "11px" }}>بدون مديرين معيّنين</span>
+                            )}
                           </div>
-                        )}
+                        </div>
                       </div>
 
                       {/* Action Links & Buttons */}
-                      <div className="pt-3 border-top mt-3">
+                      <div className="admin-course-footer pt-3 border-top mt-3">
                         <div className="d-grid gap-2">
                           {/* Manage Rounds Link */}
                           <Link
@@ -791,12 +981,11 @@ export default function AdminCoursesPage() {
                           </Link>
 
                           {/* Action Buttons Toolbar */}
-                          <div className="d-flex gap-1.5 justify-content-between">
+                          <div className="admin-course-toolbar">
                             <button
                               type="button"
                               onClick={() => openSessionsModal(course)}
-                              className="btn btn-sm btn-light border rounded-pill flex-grow-1 py-1.5"
-                              style={{ fontSize: "12px" }}
+                              className="btn btn-sm btn-light border rounded-pill admin-course-toolbar-text"
                               title="المحاضرات والمحتوى"
                             >
                               <i className="fa-solid fa-clapperboard me-1 text-muted"></i>
@@ -805,19 +994,19 @@ export default function AdminCoursesPage() {
 
                             <Link
                               href={`/admin/academy/courses/${course.uuid}/certificate-templates`}
-                              className="btn btn-sm btn-light border rounded-pill flex-grow-1 py-1.5 text-center text-decoration-none"
-                              style={{ fontSize: "12px" }}
+                              className="btn btn-sm btn-light border rounded-pill admin-course-toolbar-text text-decoration-none admin-course-certificate-link"
                               title="قوالب الشهادات"
                             >
-                              <i className="fa-solid fa-certificate me-1 text-warning"></i>
-                              الشهادات
+                              <i className="fa-solid fa-certificate admin-course-certificate-icon"></i>
+                              <span>الشهادات</span>
                             </Link>
 
                             <button
                               type="button"
                               onClick={() => openEditModal(course)}
-                              className="btn btn-sm btn-light border rounded-pill px-2.5 py-1.5"
+                              className="btn btn-sm btn-light border rounded-pill admin-course-toolbar-icon"
                               title="تعديل بيانات الكورس"
+                              aria-label="تعديل بيانات الكورس"
                             >
                               <i className="fa-solid fa-pen-to-square text-primary"></i>
                             </button>
@@ -826,8 +1015,9 @@ export default function AdminCoursesPage() {
                               <button
                                 type="button"
                                 onClick={() => openAdminsModal(course)}
-                                className="btn btn-sm btn-light border rounded-pill px-2.5 py-1.5"
+                                className="btn btn-sm btn-light border rounded-pill admin-course-toolbar-icon"
                                 title="تعيين مديري الكورس"
+                                aria-label="تعيين مديري الكورس"
                               >
                                 <i className="fa-solid fa-user-plus text-info"></i>
                               </button>
@@ -840,10 +1030,9 @@ export default function AdminCoursesPage() {
                                   setSelectedCourse(course);
                                   setShowDeleteModal(true);
                                 }}
-                                className={`btn btn-sm rounded-pill px-2.5 py-1.5 ${
-                                  course.can_delete ? "btn-outline-danger" : "btn-light text-muted border"
-                                }`}
+                                className="btn btn-sm rounded-pill admin-course-toolbar-icon admin-course-delete-btn"
                                 title={course.can_delete ? "حذف الكورس" : "الكورس محمي لوجود ارتباطات"}
+                                aria-label={course.can_delete ? "حذف الكورس" : "الكورس محمي لوجود ارتباطات"}
                               >
                                 <i className="fa-solid fa-trash-can"></i>
                               </button>
@@ -857,8 +1046,59 @@ export default function AdminCoursesPage() {
               ))}
             </div>
           )}
-        </div>
-      </section>
+
+          {/* Pagination Controls */}
+          {!loading && meta.total > 0 && (
+            <nav className="admin-course-pagination" aria-label="التنقل بين صفحات الكورسات">
+              <div className="admin-course-pagination-summary">
+                <span>
+                  صفحة <strong>{meta.current_page}</strong> من <strong>{meta.last_page}</strong>
+                </span>
+                <span className="admin-course-pagination-total">
+                  إجمالي الدورات المطابقة: <strong>{meta.total}</strong>
+                </span>
+              </div>
+
+              <div className="admin-course-pagination-controls">
+                <label className="admin-course-pagination-size">
+                  <span>عرض</span>
+                  <select
+                    className="form-select form-select-sm rounded-pill"
+                    value={pageSize}
+                    onChange={(e) => handlePageSizeChange(Number(e.target.value))}
+                    aria-label="عدد الكورسات في الصفحة"
+                  >
+                    {PAGE_SIZE_OPTIONS.map((size) => (
+                      <option key={size} value={size}>{size}</option>
+                    ))}
+                  </select>
+                  <span>لكل صفحة</span>
+                </label>
+
+                <div className="admin-course-pagination-buttons">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-secondary rounded-pill"
+                    onClick={() => goToPage(meta.current_page - 1)}
+                    disabled={loading || meta.current_page <= 1}
+                  >
+                    <i className="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                    السابق
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-secondary rounded-pill"
+                    onClick={() => goToPage(meta.current_page + 1)}
+                    disabled={loading || meta.current_page >= meta.last_page}
+                  >
+                    التالي
+                    <i className="fa-solid fa-chevron-left" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </div>
+            </nav>
+          )}
+      </PageShell>
 
       {/* CREATE COURSE MODAL */}
       {showCreateModal && (
@@ -925,6 +1165,19 @@ export default function AdminCoursesPage() {
                       />
                     </div>
                   </div>
+
+                  <CourseClassificationFields
+                    value={createForm}
+                    onChange={(next) => setCreateForm({ ...createForm, ...next })}
+                    instructors={instructorsList}
+                    idPrefix="create"
+                  />
+
+                  <CourseTopicsFields
+                    value={createForm.topics}
+                    onChange={(topics) => setCreateForm({ ...createForm, topics })}
+                    idPrefix="create"
+                  />
 
                   <div className="mb-3">
                     <label className="form-label fw-bold small">صورة الكورس (الغلاف)</label>
@@ -1018,6 +1271,19 @@ export default function AdminCoursesPage() {
                       />
                     </div>
                   </div>
+
+                  <CourseClassificationFields
+                    value={editForm}
+                    onChange={(next) => setEditForm({ ...editForm, ...next })}
+                    instructors={instructorsList}
+                    idPrefix="edit"
+                  />
+
+                  <CourseTopicsFields
+                    value={editForm.topics}
+                    onChange={(topics) => setEditForm({ ...editForm, topics })}
+                    idPrefix="edit"
+                  />
 
                   <div className="mb-3">
                     <label className="form-label fw-bold small">تحديث صورة الغلاف (اختياري)</label>

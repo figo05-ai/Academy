@@ -7,6 +7,262 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { PageHeader, PageShell, LoadingState, ErrorState } from "@/components/ui/PagePrimitives";
+
+function formatDate(value?: string | null) {
+  if (!value) return "—";
+  return value.slice(0, 10);
+}
+
+function progressOf(completed: number, total: number) {
+  if (total <= 0) return 0;
+  return Math.min(100, Math.max(0, Math.round((completed / total) * 100)));
+}
+
+function MetricTile({
+  label,
+  value,
+  icon,
+  progress,
+}: {
+  label: string;
+  value: string | number;
+  icon: string;
+  progress?: number;
+}) {
+  return (
+    <div className="student-stat">
+      <span className="student-stat-icon" aria-hidden="true">
+        <i className={`fa-solid ${icon}`} />
+      </span>
+      <div className="student-stat-body">
+        <span className="student-stat-value">{value}</span>
+        <span className="student-stat-label">{label}</span>
+        {typeof progress === "number" && (
+          <span className="student-stat-meter" aria-hidden="true">
+            <span className="student-stat-meter-fill" style={{ width: `${progress}%` }} />
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SectionHeading({
+  id,
+  icon,
+  title,
+  description,
+  count,
+}: {
+  id: string;
+  icon: string;
+  title: string;
+  description: string;
+  count: string;
+}) {
+  return (
+    <header className="student-section-head">
+      <div className="student-section-title-wrap">
+        <span className="student-section-icon" aria-hidden="true">
+          <i className={`fa-solid ${icon}`} />
+        </span>
+        <div>
+          <h2 className="student-section-title" id={id}>
+            {title}
+          </h2>
+          <p className="student-section-desc">{description}</p>
+        </div>
+      </div>
+      <span className="student-section-count">{count}</span>
+    </header>
+  );
+}
+
+function CourseCard({ course }: { course: LegacyCourseItem }) {
+  const pct = progressOf(course.completed_sessions_count, course.sessions_count);
+
+  return (
+    <article className="student-course-card">
+      <div className="student-card-top">
+        <span className="student-pill student-pill-success">
+          <i className="fa-solid fa-circle-check" aria-hidden="true" /> اشتراك مفعل
+        </span>
+        <span className="student-course-fraction">
+          {course.completed_sessions_count} / {course.sessions_count} محاضرة
+        </span>
+      </div>
+
+      <h3 className="student-card-title">{course.title}</h3>
+      {course.description ? <p className="student-card-subtitle">{course.description}</p> : null}
+
+      <div className="student-progress">
+        <div className="student-progress-head">
+          <span>نسبة إنجاز المحاضرات</span>
+          <strong>{pct}%</strong>
+        </div>
+        <div
+          className="student-progress-track"
+          role="progressbar"
+          aria-valuenow={pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={`نسبة إنجاز ${course.title}`}
+        >
+          <span style={{ width: `${pct}%` }} />
+        </div>
+        <div className="student-progress-foot">
+          <span>{course.completed_sessions_count} محاضرة مكتملة</span>
+          <span>{course.sessions_count} محاضرة إجمالًا</span>
+        </div>
+      </div>
+
+      <div className="student-card-actions">
+        <Link href={`/single-course?id=${course.uuid}`} className="student-action student-action-primary">
+          <i className="fa-solid fa-play" aria-hidden="true" /> مشاهدة المحاضرات ومواد الدورة
+        </Link>
+      </div>
+    </article>
+  );
+}
+
+function RoundCard({ enrollment }: { enrollment: RoundEnrollmentItem }) {
+  const round = enrollment.round;
+  const course = enrollment.course;
+  const isCancelled = enrollment.status === "cancelled";
+  const canAccessContent = !isCancelled && !round?.is_draft && !round?.is_archived;
+
+  const statusBadge = (() => {
+    if (isCancelled) {
+      return (
+        <span className="student-pill student-pill-danger">
+          <i className="fa-solid fa-ban" aria-hidden="true" /> ملغي القيد
+        </span>
+      );
+    }
+    if (round?.is_draft) {
+      return (
+        <span className="student-pill student-pill-warning">
+          <i className="fa-solid fa-clock" aria-hidden="true" /> قيد التجهيز (مسودة)
+        </span>
+      );
+    }
+    if (round?.is_active) {
+      return (
+        <span className="student-pill student-pill-success">
+          <span className="student-live-dot" aria-hidden="true" /> جارية الآن
+        </span>
+      );
+    }
+    if (round?.is_closed) {
+      return (
+        <span className="student-pill student-pill-neutral">
+          <i className="fa-solid fa-flag-checkered" aria-hidden="true" /> مغلقة ومكتملة
+        </span>
+      );
+    }
+    if (round?.is_archived) {
+      return (
+        <span className="student-pill student-pill-info">
+          <i className="fa-solid fa-box-archive" aria-hidden="true" /> مؤرشفة
+        </span>
+      );
+    }
+    return null;
+  })();
+
+  return (
+    <article className={`student-round-card${isCancelled ? " student-round-card-muted" : ""}`}>
+      <div className="student-card-top">
+        <span className="student-round-number">الدفعة #{round?.round_number ?? "—"}</span>
+        {statusBadge}
+      </div>
+
+      <h3 className="student-card-title">{course?.title || "كورس تدريبي"}</h3>
+      <p className="student-card-subtitle">{round?.title || "تفاصيل الدفعة التدريبية"}</p>
+
+      {isCancelled && (
+        <div className="student-note student-note-danger">
+          <strong>
+            <i className="fa-solid fa-circle-xmark" aria-hidden="true" /> تم إلغاء القيد في هذه الدفعة
+          </strong>
+          <span>
+            {enrollment.cancellation_reason ||
+              "للمزيد من التفاصيل، يرجى التواصل مع إدارة الأكاديمية."}
+          </span>
+        </div>
+      )}
+
+      {round?.is_draft && (
+        <div className="student-note student-note-warning">
+          <strong>
+            <i className="fa-solid fa-circle-info" aria-hidden="true" /> تسجيلك مؤكد بالدفعة (قيد التجهيز)
+          </strong>
+          <span>
+            يتاح محتوى الدورة والدروس حصريًا فور التفعيل الإداري المعتمد للدفعة من قبل إدارة
+            الأكاديمية، وليس تلقائيًا بمجرد حلول تاريخ البدء.
+          </span>
+        </div>
+      )}
+
+      {round?.is_closed && (
+        <div className="student-note">
+          <strong>
+            <i className="fa-solid fa-flag-checkered" aria-hidden="true" /> هذه الدفعة مكتملة
+          </strong>
+          {round.project_requirement?.is_grace_period_active ? (
+            <span className="student-note-success">
+              فترة تسليم المشاريع لا تزال متاحة حتى:{" "}
+              {formatDate(round.project_requirement.grace_period_ends_at)}
+            </span>
+          ) : (
+            <span>انتهت أنشطة ومحاضرات هذه الدفعة.</span>
+          )}
+        </div>
+      )}
+
+      <div className="student-round-meta">
+        <div className="student-meta-item">
+          <span className="student-meta-label">
+            <i className="fa-regular fa-calendar-check" aria-hidden="true" /> تاريخ البداية
+          </span>
+          <span className="student-meta-value">{formatDate(round?.start_date)}</span>
+        </div>
+        <div className="student-meta-item">
+          <span className="student-meta-label">
+            <i className="fa-regular fa-calendar-xmark" aria-hidden="true" /> تاريخ النهاية
+          </span>
+          <span className="student-meta-value">{formatDate(round?.end_date)}</span>
+        </div>
+      </div>
+
+      <div className="student-card-actions">
+        {canAccessContent ? (
+          <Link href={`/single-course?id=${course?.uuid}`} className="student-action student-action-primary">
+            <i className="fa-solid fa-play" aria-hidden="true" /> دخول محتوى الكورس والمحاضرات
+          </Link>
+        ) : round?.is_draft ? (
+          <button type="button" disabled className="student-action student-action-disabled">
+            <i className="fa-solid fa-lock" aria-hidden="true" /> المحتوى يفتح فور تفعيل الدفعة
+          </button>
+        ) : (
+          <button type="button" disabled className="student-action student-action-disabled">
+            <i className="fa-solid fa-lock" aria-hidden="true" /> غير متاح حاليًا
+          </button>
+        )}
+
+        {round?.is_project_required && !isCancelled && (
+          <Link
+            href={`/user/rounds/${round.uuid}/project`}
+            className="student-action student-action-outline"
+          >
+            <i className="fa-solid fa-graduation-cap" aria-hidden="true" /> مشروع التخرج
+          </Link>
+        )}
+      </div>
+    </article>
+  );
+}
 
 interface RoundEnrollmentItem {
   uuid: string;
@@ -71,390 +327,191 @@ export default function StudentDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<DashboardData | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  const loadDashboard = async () => {
+  const retryDashboard = () => {
     setLoading(true);
     setErrorMsg(null);
-    const res = await apiRequest<DashboardData>("/v1/student/dashboard");
-    if (res.ok && res.data) {
-      setData(res.data);
-    } else {
-      if (res.status === 401) {
-        router.push("/signin?redirect=/user/dashboard");
-        return;
-      }
-      setErrorMsg(res.message || "تعذر تحميل بيانات لوحة المتابعة.");
-    }
-    setLoading(false);
+    setReloadKey((key) => key + 1);
   };
 
   useEffect(() => {
-    if (!authLoading) {
-      if (!user) {
-        router.push("/signin?redirect=/user/dashboard");
-      } else {
-        loadDashboard();
-      }
+    if (authLoading) return;
+
+    if (!user) {
+      router.push("/signin?redirect=/user/dashboard");
+      return;
     }
-  }, [user, authLoading]);
+
+    let active = true;
+
+    (async () => {
+      const res = await apiRequest<DashboardData>("/v1/student/dashboard");
+      if (!active) return;
+
+      if (res.ok && res.data) {
+        setData(res.data);
+        setErrorMsg(null);
+      } else if (res.status === 401) {
+        router.push("/signin?redirect=/user/dashboard");
+        return;
+      } else {
+        setErrorMsg(res.message || "تعذر تحميل بيانات لوحة المتابعة.");
+      }
+
+      setLoading(false);
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [user, authLoading, router, reloadKey]);
+
+  const legacyCourses = data?.legacy_courses ?? [];
+  const roundEnrollments = data?.round_enrollments ?? [];
+  const legacySessions = legacyCourses.reduce(
+    (totals, course) => ({
+      completed: totals.completed + course.completed_sessions_count,
+      total: totals.total + course.sessions_count,
+    }),
+    { completed: 0, total: 0 }
+  );
+  const computedProgress = progressOf(legacySessions.completed, legacySessions.total);
+  const overallProgress =
+    data && data.stats.overall_progress_percentage > 0
+      ? data.stats.overall_progress_percentage
+      : computedProgress;
 
   return (
     <main className="main-wrapper" dir="rtl">
       <Header />
 
-      <section className="section_padding" style={{ backgroundColor: "var(--bg-page)", minHeight: "85vh" }}>
-        <div className="container">
-          {loading ? (
-            <div className="card border-0 shadow-sm p-5 text-center rounded-4 mx-auto" style={{ maxWidth: "600px" }}>
-              <div className="spinner-border text-success mx-auto mb-3" role="status"></div>
-              <p className="text-muted small">جاري تحميل لوحة متابعة الطالب...</p>
-            </div>
-          ) : errorMsg && !data ? (
-            <div className="card border-0 shadow-sm p-5 text-center rounded-4 mx-auto" style={{ maxWidth: "600px" }}>
-              <i className="fa-solid fa-triangle-exclamation text-danger fs-1 mb-3"></i>
-              <h4 className="fw-bold text-danger mb-2">تعذر الوصول للوحة المتابعة</h4>
-              <p className="text-muted small mb-4">{errorMsg}</p>
-              <Link href="/signin" className="btn_1 mx-auto">
-                تسجيل الدخول
-              </Link>
-            </div>
-          ) : data ? (
-            <div className="space-y-4">
-              {/* Hero Banner Card */}
-              <div
-                className="card border-0 shadow-sm p-4 p-md-5 rounded-4 mb-4"
-                style={{
-                  backgroundColor: "#ffffff",
-                  border: "1px solid var(--border-color)",
-                  borderRadius: "24px",
-                }}
-              >
-                <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-                  <div>
-                    <span
-                      className="d-inline-flex align-items-center gap-2 px-3 py-1.5 rounded-pill fw-bold mb-3"
-                      style={{
-                        backgroundColor: "var(--bg-alt)",
-                        color: "var(--brand-action)",
-                        fontSize: "12px",
-                        border: "1px solid var(--accent-mint)",
-                      }}
-                    >
-                      <span className="rounded-circle bg-success" style={{ width: "8px", height: "8px" }}></span>
-                      المكتب الفني لأعمال اللاندسكيب • لوحة الطالب
-                    </span>
+      <PageShell className="student-dashboard-page">
+        {loading ? (
+          <div className="auth-card student-state-card">
+            <LoadingState message="جارٍ تحميل لوحة متابعة الطالب..." />
+          </div>
+        ) : errorMsg && !data ? (
+          <div className="auth-card">
+            <ErrorState
+              title="تعذر الوصول للوحة المتابعة"
+              message={errorMsg}
+              actionHref="/signin"
+              actionLabel="تسجيل الدخول"
+              onRetry={retryDashboard}
+            />
+          </div>
+        ) : data ? (
+          <div className="student-dashboard-content">
+            <PageHeader
+              eyebrow="المكتب الفني لأعمال اللاندسكيب • لوحة الطالب"
+              eyebrowIcon="fa-solid fa-graduation-cap"
+              title="لوحة المتابعة الأكاديمية"
+              description={`مرحباً بك، ${data.student.name}. تابع دفعاتك التدريبية، مواعيد المحاضرات، وشهاداتك المعتمدة.`}
+              meta={
+                <>
+                  <span className="student-hero-chip">
+                    <i className="fa-regular fa-envelope" aria-hidden="true" /> {data.student.email}
+                  </span>
+                  <span className="student-hero-chip">
+                    <i className="fa-solid fa-user-graduate" aria-hidden="true" /> حساب متدرب
+                  </span>
+                </>
+              }
+              actions={
+                <>
+                  <Link href="/user/profile" className="ui-btn ui-btn-secondary">
+                    <i className="fa-solid fa-user-gear" aria-hidden="true" /> الملف الشخصي
+                  </Link>
+                  <Link href="/user/certificates" className="ui-btn ui-btn-primary">
+                    <i className="fa-solid fa-award" aria-hidden="true" /> شهاداتي المعتمدة
+                  </Link>
+                  <Link href="/training#programs" className="ui-btn ui-btn-secondary">
+                    <i className="fa-solid fa-compass" aria-hidden="true" /> استكشف المزيد
+                  </Link>
+                </>
+              }
+            />
 
-                    <h1 className="fw-black mb-2" style={{ color: "var(--brand-primary)", fontSize: "2rem" }}>
-                      لوحة المتابعة الأكاديمية
-                    </h1>
-                    <p className="text-muted small mb-0">
-                      مرحباً بك، <strong style={{ color: "var(--brand-primary)" }}>{data.student.name}</strong>. تابع دفعاتك التدريبية، مواعيد المحاضرات، وتراخيص الأدوات.
-                    </p>
-                  </div>
+            <section className="student-stats" aria-label="ملخص الأداء الأكاديمي">
+              <MetricTile
+                label="كورس مفعل بالحساب"
+                value={data.stats.active_courses_count}
+                icon="fa-book-open"
+              />
+              <MetricTile
+                label="دفعة مسجل بها"
+                value={data.stats.enrolled_rounds_count}
+                icon="fa-graduation-cap"
+              />
+              <MetricTile
+                label="مستوى الإنجاز العام"
+                value={`${overallProgress}%`}
+                icon="fa-chart-line"
+                progress={overallProgress}
+              />
+            </section>
 
-                  <div className="d-flex align-items-center gap-2 flex-wrap">
-                    <Link href="/user/certificates" className="btn btn-outline-success rounded-pill px-4 py-2 small fw-bold">
-                      <i className="fa-solid fa-award me-1"></i> شهاداتي المعتمدة
-                    </Link>
-                    <Link href="/training#programs" className="btn btn-outline-secondary rounded-pill px-4 py-2 small fw-bold">
-                      <i className="fa-solid fa-compass me-1"></i> استكشف المزيد
-                    </Link>
-                  </div>
+            <section className="student-section" aria-labelledby="student-rounds-title">
+              <SectionHeading
+                id="student-rounds-title"
+                icon="fa-layer-group"
+                title="الدفعات التدريبية الملتحق بها"
+                description="تابع حالة دفعتك، مواعيدها، ومحتوى الكورس المرتبط بها."
+                count={`${roundEnrollments.length} دفعة`}
+              />
+
+              {roundEnrollments.length === 0 ? (
+                <div className="student-empty">
+                  <span className="student-empty-icon" aria-hidden="true">
+                    <i className="fa-solid fa-layer-group" />
+                  </span>
+                  <h3>لم تنضم إلى أي دفعة تدريبية بعد</h3>
+                  <p>تصفح البرامج التدريبية المتاحة واختر الدفعة المناسبة لتبدأ رحلتك مع الأكاديمية.</p>
+                  <Link href="/training#programs" className="ui-btn ui-btn-primary">
+                    استكشف البرامج التدريبية
+                  </Link>
                 </div>
-              </div>
-
-              {/* Stats 3-Column Grid */}
-              <div className="row g-3 mb-5">
-                <div className="col-md-4">
-                  <div
-                    className="card border-0 shadow-sm p-4 rounded-4 d-flex flex-row align-items-center justify-content-between"
-                    style={{ backgroundColor: "#ffffff", border: "1px solid var(--border-color)" }}
-                  >
-                    <div>
-                      <div className="fs-3 fw-black" style={{ color: "var(--brand-primary)" }}>
-                        {data.stats.active_courses_count}
-                      </div>
-                      <div className="text-muted small fw-bold">كورس مفعل بالحساب</div>
-                    </div>
-                    <div
-                      className="d-flex align-items-center justify-content-center rounded-3"
-                      style={{ width: "48px", height: "48px", backgroundColor: "var(--bg-alt)", color: "var(--brand-action)" }}
-                    >
-                      <i className="fa-solid fa-book-open fs-5"></i>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="col-md-4">
-                  <div
-                    className="card border-0 shadow-sm p-4 rounded-4 d-flex flex-row align-items-center justify-content-between"
-                    style={{ backgroundColor: "#ffffff", border: "1px solid var(--border-color)" }}
-                  >
-                    <div>
-                      <div className="fs-3 fw-black" style={{ color: "var(--brand-primary)" }}>
-                        {data.stats.enrolled_rounds_count}
-                      </div>
-                      <div className="text-muted small fw-bold">دفعة مسجل بها</div>
-                    </div>
-                    <div
-                      className="d-flex align-items-center justify-content-center rounded-3"
-                      style={{ width: "48px", height: "48px", backgroundColor: "var(--bg-alt)", color: "var(--brand-action)" }}
-                    >
-                      <i className="fa-solid fa-graduation-cap fs-5"></i>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="col-md-4">
-                  <div
-                    className="card border-0 shadow-sm p-4 rounded-4 d-flex flex-row align-items-center justify-content-between"
-                    style={{ backgroundColor: "#ffffff", border: "1px solid var(--border-color)" }}
-                  >
-                    <div>
-                      <div className="fs-3 fw-black" style={{ color: "var(--brand-primary)" }}>
-                        {data.stats.overall_progress_percentage}%
-                      </div>
-                      <div className="text-muted small fw-bold">مستوى الإنجاز العام</div>
-                    </div>
-                    <div
-                      className="d-flex align-items-center justify-content-center rounded-3"
-                      style={{ width: "48px", height: "48px", backgroundColor: "var(--bg-alt)", color: "var(--brand-action)" }}
-                    >
-                      <i className="fa-solid fa-chart-line fs-5"></i>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Legacy Enrolled Courses Section */}
-              {data.legacy_courses && data.legacy_courses.length > 0 && (
-                <div className="mb-5">
-                  <div className="d-flex align-items-center justify-content-between mb-4">
-                    <h3 className="fw-black mb-0 d-flex align-items-center gap-2" style={{ color: "var(--brand-primary)" }}>
-                      <i className="fa-solid fa-graduation-cap text-success"></i>
-                      دوراتي التدريبية المباشرة (الاشتراكات السابقة)
-                    </h3>
-                    <span className="badge bg-success-subtle text-success border border-success-subtle px-3 py-1.5 rounded-pill fw-bold">
-                      {data.legacy_courses.length} كورس مفعل
-                    </span>
-                  </div>
-
-                  <div className="row g-4">
-                    {data.legacy_courses.map((course) => (
-                      <div className="col-lg-6" key={course.uuid}>
-                        <div
-                          className="card border-0 shadow-sm p-4 rounded-4 h-100 d-flex flex-column justify-content-between"
-                          style={{ backgroundColor: "#ffffff", border: "1px solid var(--border-color)", borderRadius: "20px" }}
-                        >
-                          <div>
-                            <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
-                              <div>
-                                <span className="badge bg-success bg-opacity-10 text-success px-2.5 py-1 rounded-3 small fw-bold mb-2">
-                                  اشتراك مفعل
-                                </span>
-                                <h4 className="fw-bold mb-1" style={{ color: "var(--brand-primary)" }}>
-                                  {course.title}
-                                </h4>
-                                <p className="text-muted small line-clamp-2 mb-0" style={{ maxHeight: "3.6em", overflow: "hidden" }}>
-                                  {course.description}
-                                </p>
-                              </div>
-                            </div>
-
-                            <div
-                              className="p-3 rounded-3 mb-3 small d-flex justify-content-between align-items-center"
-                              style={{ backgroundColor: "var(--bg-page)", border: "1px solid var(--border-color)" }}
-                            >
-                              <div>
-                                <i className="fa-solid fa-film text-success me-1"></i>
-                                المحاضرات: <strong style={{ color: "var(--brand-primary)" }}>{course.sessions_count} محاضرات</strong>
-                              </div>
-                              <div>
-                                <i className="fa-solid fa-circle-check text-muted me-1"></i>
-                                المنجز: <strong>{course.completed_sessions_count} / {course.sessions_count}</strong>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="pt-2">
-                            <Link
-                              href={`/single-course?id=${course.uuid}`}
-                              className="btn_1 w-100 text-center py-2.5 fw-bold"
-                              style={{ backgroundColor: "var(--brand-action)" }}
-                            >
-                              <i className="fa-solid fa-play me-2"></i> مشاهدة المحاضرات ومواد الدورة
-                            </Link>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+              ) : (
+                <div className="student-cards-grid">
+                  {roundEnrollments.map((enrollment) => (
+                    <RoundCard key={enrollment.uuid} enrollment={enrollment} />
+                  ))}
                 </div>
               )}
+            </section>
 
-              {/* Enrolled Cohorts Section Header */}
-              <div className="d-flex align-items-center justify-content-between mb-4">
-                <h3 className="fw-black mb-0 d-flex align-items-center gap-2" style={{ color: "var(--brand-primary)" }}>
-                  <i className="fa-solid fa-layer-group text-success"></i>
-                  الدفعات التدريبية الملتحق بها
-                </h3>
-                <span className="badge bg-light text-muted border px-3 py-2 rounded-pill">
-                  {data.round_enrollments.length} دفعة
-                </span>
-              </div>
+            <section className="student-section" aria-labelledby="student-courses-title">
+              <SectionHeading
+                id="student-courses-title"
+                icon="fa-graduation-cap"
+                title="دوراتي التدريبية المباشرة (الاشتراكات السابقة)"
+                description="الاشتراكات المفعّلة في الكورسات المباشرة، مع نسبة إنجاز كل دورة."
+                count={`${legacyCourses.length} كورس مفعل`}
+              />
 
-              {/* Rounds List Grid */}
-              <div className="row g-4">
-                {data.round_enrollments.map((enrollment) => {
-                  const round = enrollment.round;
-                  const course = enrollment.course;
-                  const isCancelled = enrollment.status === "cancelled";
-                  const canAccessContent = !isCancelled && !round?.is_draft && !round?.is_archived;
-
-                  return (
-                    <div className="col-lg-6" key={enrollment.uuid}>
-                      <div
-                        className="card border-0 shadow-sm p-4 rounded-4 h-100 d-flex flex-column justify-content-between"
-                        style={{ backgroundColor: "#ffffff", border: "1px solid var(--border-color)", borderRadius: "20px" }}
-                      >
-                        <div>
-                          {/* Round Header & Status */}
-                          <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
-                            <div>
-                              <span
-                                className="badge px-2.5 py-1.5 rounded-3 fw-bold mb-2"
-                                style={{ backgroundColor: "var(--bg-alt)", color: "var(--brand-primary)", border: "1px solid var(--border-color)" }}
-                              >
-                                الدفعة #{round?.round_number}
-                              </span>
-                              <h4 className="fw-bold mb-1" style={{ color: "var(--brand-primary)" }}>
-                                {course?.title || "كورس تدريبي"}
-                              </h4>
-                              <p className="text-muted small mb-0">{round?.title}</p>
-                            </div>
-
-                            {/* Status Badge */}
-                            <div>
-                              {isCancelled ? (
-                                <span className="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-1.5 rounded-pill">
-                                  ملغي القيد
-                                </span>
-                              ) : round?.is_draft ? (
-                                <span className="badge bg-warning-subtle text-warning-emphasis border border-warning px-3 py-1.5 rounded-pill">
-                                  <i className="fa-solid fa-clock me-1"></i> قيد التجهيز (مسودة)
-                                </span>
-                              ) : round?.is_active ? (
-                                <span className="badge bg-success-subtle text-success border border-success-subtle px-3 py-1.5 rounded-pill">
-                                  <span className="spinner-grow spinner-grow-sm me-1" role="status" style={{ width: "8px", height: "8px" }}></span>
-                                  جارية الآن
-                                </span>
-                              ) : round?.is_closed ? (
-                                <span className="badge bg-secondary-subtle text-secondary border px-3 py-1.5 rounded-pill">
-                                  <i className="fa-solid fa-flag-checkered me-1"></i> مغلقة ومكتملة
-                                </span>
-                              ) : round?.is_archived ? (
-                                <span className="badge bg-info-subtle text-info border px-3 py-1.5 rounded-pill">
-                                  مؤرشفة
-                                </span>
-                              ) : null}
-                            </div>
-                          </div>
-
-                          {/* Draft Round Notice (Corrected Wording) */}
-                          {round?.is_draft && (
-                            <div
-                              className="p-3 rounded-3 mb-3 text-end"
-                              style={{ backgroundColor: "#fffbeb", border: "1px solid #fde68a", color: "#92400e", fontSize: "12.5px" }}
-                            >
-                              <div className="fw-bold mb-1 d-flex align-items-center gap-1.5 text-amber-900">
-                                <i className="fa-solid fa-circle-info text-warning"></i>
-                                تسجيلك مؤكد بالدفعة (قيد التجهيز)
-                              </div>
-                              <div className="text-muted-dark leading-relaxed">
-                                يتاح محتوى الدورة والدروس حصرياً فور التفعيل الإداري المعتمد للدفعة من قبل إدارة الأكاديمية (وليس تلقائياً بمجرد حلول تاريخ البدء).
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Closed Round Notice */}
-                          {round?.is_closed && (
-                            <div className="p-3 rounded-3 mb-3 text-end bg-light border small text-muted">
-                              <div className="fw-bold mb-1 text-dark">
-                                <i className="fa-solid fa-flag-checkered me-1"></i> هذه الدفعة مكتملة
-                              </div>
-                              {round.project_requirement?.is_grace_period_active ? (
-                                <div className="text-success fw-bold">
-                                  فترة تسليم المشاريع لا تزال متاحة حتى نهاية فترة السماح: {round.project_requirement.grace_period_ends_at?.slice(0, 16)}
-                                </div>
-                              ) : (
-                                <div>انتهت أنشطة ومحاضرات هذه الدفعة.</div>
-                              )}
-                            </div>
-                          )}
-
-                          {/* Dates & Schedule */}
-                          <div
-                            className="p-3 rounded-3 mb-3 small d-flex justify-content-between align-items-center"
-                            style={{ backgroundColor: "var(--bg-page)", border: "1px solid var(--border-color)" }}
-                          >
-                            <div>
-                              <i className="fa-regular fa-calendar-check text-success me-1"></i>
-                              البداية: <strong style={{ color: "var(--brand-primary)" }}>{round?.start_date?.slice(0, 10)}</strong>
-                            </div>
-                            <div>
-                              <i className="fa-regular fa-calendar-xmark text-danger me-1"></i>
-                              النهاية: <strong style={{ color: "var(--brand-primary)" }}>{round?.end_date?.slice(0, 10)}</strong>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Action Buttons */}
-                        <div className="pt-3 d-flex flex-column gap-2">
-                          {canAccessContent ? (
-                            <Link
-                              href={`/single-course?id=${course?.uuid}`}
-                              className="btn_1 w-100 text-center py-2.5 fw-bold"
-                              style={{ backgroundColor: "var(--brand-action)" }}
-                            >
-                              <i className="fa-solid fa-play me-2"></i> دخول محتوى الكورس والمحاضرات
-                            </Link>
-                          ) : round?.is_draft ? (
-                            <button
-                              disabled
-                              className="btn btn-light border w-100 py-2.5 text-muted fw-bold small"
-                              style={{ cursor: "not-allowed" }}
-                            >
-                              <i className="fa-solid fa-lock me-1"></i> المحتوى يفتح فور تفعيل الدفعة
-                            </button>
-                          ) : (
-                            <button
-                              disabled
-                              className="btn btn-light border w-100 py-2.5 text-muted fw-bold small"
-                              style={{ cursor: "not-allowed" }}
-                            >
-                              <i className="fa-solid fa-lock me-1"></i> غير متاح حالياً
-                            </button>
-                          )}
-
-                          {round?.is_project_required && !isCancelled && (
-                            <Link
-                              href={`/user/rounds/${round.uuid}/project`}
-                              className="btn btn-outline-success w-100 text-center py-2 fw-bold d-flex align-items-center justify-content-center gap-2"
-                              style={{ borderColor: "var(--brand-action)", color: "var(--brand-action)" }}
-                            >
-                              <i className="fa-solid fa-graduation-cap"></i> مشروع التخرج
-                            </Link>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
-        </div>
-      </section>
+              {legacyCourses.length === 0 ? (
+                <div className="student-empty">
+                  <span className="student-empty-icon" aria-hidden="true">
+                    <i className="fa-solid fa-book-open" />
+                  </span>
+                  <h3>لا توجد اشتراكات مباشرة سابقة</h3>
+                  <p>عند تفعيل اشتراكك في أحد الكورسات المباشرة، ستظهر هنا مع نسبة إنجازك في محاضراته.</p>
+                  <Link href="/training#programs" className="ui-btn ui-btn-secondary">
+                    تصفح الكورسات المتاحة
+                  </Link>
+                </div>
+              ) : (
+                <div className="student-cards-grid">
+                  {legacyCourses.map((course) => (
+                    <CourseCard key={course.uuid} course={course} />
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+        ) : null}
+      </PageShell>
 
       <Footer />
     </main>

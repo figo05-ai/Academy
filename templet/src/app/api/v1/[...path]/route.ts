@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { normalizeApiError, normalizeNetworkError, translateKnownMessage } from "@/lib/messages";
 
 const LARAVEL_API_URL = process.env.BACKEND_INTERNAL_URL
   ? `${process.env.BACKEND_INTERNAL_URL.replace(/\/+$/, "")}/api`
@@ -48,7 +49,15 @@ async function forwardRequest(request: NextRequest, params: { path: string[] }) 
 
     const cookieStore = await cookies();
     const rawToken = cookieStore.get("academy_session")?.value;
-    const token = rawToken ? decodeURIComponent(rawToken) : undefined;
+    const cookieToken = rawToken ? decodeURIComponent(rawToken) : undefined;
+
+    // Plugin clients authenticate with their own scoped Sanctum Bearer token.
+    // Browser requests continue to use the HttpOnly BFF cookie exclusively.
+    const clientAuthorization = request.headers.get("authorization");
+    const suppliedBearer = clientAuthorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+    const isPluginRoute = /^(maxtree|sketchup|autocad)\/license\/status$/.test(subpath)
+      || /^(maxtree|sketchup|autocad)\/auth\/logout$/.test(subpath);
+    const token = isPluginRoute && suppliedBearer ? suppliedBearer : cookieToken;
 
     const headers: Record<string, string> = {
       Accept: "application/json",
@@ -62,6 +71,16 @@ async function forwardRequest(request: NextRequest, params: { path: string[] }) 
     if (token) {
       headers["Authorization"] = `Bearer ${token}`;
     }
+
+    // Preserve reverse-proxy context so secure-cookie and HTTPS-only plugin
+    // endpoints can validate the original client scheme accurately.
+    const forwardedProto = request.headers.get("x-forwarded-proto")
+      || request.nextUrl.protocol.replace(/:$/, "");
+    if (forwardedProto) headers["X-Forwarded-Proto"] = forwardedProto;
+    const forwardedFor = request.headers.get("x-forwarded-for");
+    if (forwardedFor) headers["X-Forwarded-For"] = forwardedFor;
+    const forwardedHost = request.headers.get("x-forwarded-host") || request.headers.get("host");
+    if (forwardedHost) headers["X-Forwarded-Host"] = forwardedHost;
 
     const options: RequestInit = {
       method: request.method,
@@ -82,8 +101,8 @@ async function forwardRequest(request: NextRequest, params: { path: string[] }) 
       }
 
       if (contentType && contentType.includes("multipart/form-data")) {
-        // Stream the incoming ReadableStream directly without holding large buffers in memory
-        if (request.body) {
+        const parsedLen = contentLength ? parseInt(contentLength, 10) : 0;
+        if (parsedLen > 50 * 1024 * 1024 && request.body) {
           options.body = request.body;
           // @ts-ignore - Node.js fetch requires duplex: 'half' for streaming bodies
           options.duplex = "half";
@@ -112,6 +131,26 @@ async function forwardRequest(request: NextRequest, params: { path: string[] }) 
     const responseContentType = res.headers.get("content-type") || "";
     if (responseContentType.includes("application/json")) {
       const data = await res.json();
+      if (!res.ok && data && typeof data === "object" && !Array.isArray(data)) {
+        const normalized = normalizeApiError(data, res.status);
+        return NextResponse.json(
+          {
+            ...data,
+            message: normalized.message,
+            errors: Object.keys(normalized.fieldErrors).length
+              ? normalized.fieldErrors
+              : (data as Record<string, unknown>).errors,
+          },
+          { status: res.status }
+        );
+      }
+
+      if (res.ok && data && typeof data === "object" && !Array.isArray(data)) {
+        const translated = translateKnownMessage((data as Record<string, unknown>).message);
+        if (translated) {
+          return NextResponse.json({ ...data, message: translated }, { status: res.status });
+        }
+      }
       return NextResponse.json(data, {
         status: res.status,
       });
@@ -132,9 +171,10 @@ async function forwardRequest(request: NextRequest, params: { path: string[] }) 
       status: res.status,
       headers: responseHeaders,
     });
-  } catch (error: any) {
+  } catch {
+    const normalized = normalizeNetworkError();
     return NextResponse.json(
-      { message: error?.message || "فشل الاتصال بخادم الأكاديمية." },
+      { message: normalized.message },
       { status: 502 }
     );
   }

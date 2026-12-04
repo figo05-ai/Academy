@@ -29,7 +29,9 @@
    
 
 /* Google font */
-@import url('https://fonts.googleapis.com/css2?family=Lexend:wght@100;200;300;400;500;600;700;800;900&family=Inter:wght@300;400;500;600;700;800&display=swap');
+/* Lexend + Inter are self-hosted by next/font (see src/app/layout.tsx). The
+   previous @import fetched a second copy from fonts.googleapis.com and was
+   render-blocking, so it has been removed in favour of the CSS variables. */
 
 
 
@@ -82,7 +84,7 @@ body {
     color: #888;
     font-size: 14px;
     line-height: 26px;
-	font-family: "Inter", serif;
+	font-family: var(--font-inter), serif;
     overflow-x: hidden !important;
 }
 img {
@@ -97,7 +99,7 @@ li {
 	list-style:none;
 }
 h1, h2, h1, h3, h4, h5, h6 {
-	font-family: 'Lexend', sans-serif;
+	font-family: var(--font-lexend), sans-serif;
 	font-weight: 600;
 	color: #040210;
 	margin:0;
@@ -2646,7 +2648,7 @@ img.creator_img_2 {
 }
 .author .created_by{
 	color: #6E7485;
-	font-family: Inter;
+	font-family: var(--font-inter);
 	font-size: 12px;
 	font-style: normal;
 	font-weight: 400;
@@ -2846,7 +2848,7 @@ img.creator_img_2 {
 .curriculum_top h2 {
     color: var(--Gray-900, #1D2026);
     text-align: center;
-    font-family: Inter;
+    font-family: var(--font-inter);
     font-size: 24px;
     font-style: normal;
     font-weight: 600;
@@ -2855,7 +2857,7 @@ img.creator_img_2 {
 }
 .curriculum_top .curriculum_meta span {
     color: var(--Gray-700, #4E5566);
-    font-family: Inter;
+    font-family: var(--font-inter);
     font-size: 14px;
     font-style: normal;
     font-weight: 400;
@@ -2875,7 +2877,7 @@ img.creator_img_2 {
 }
 .curriculum_accordion .curriculum_subcategory li span {
     color: var(--Gray-500, #8C94A3);
-    font-family: Inter;
+    font-family: var(--font-inter);
     font-size: 14px;
     font-style: normal;
     font-weight: 400;
@@ -4965,7 +4967,7 @@ img.creator_img_2 {
 .contact_page_form .signup_right_section h2 {
     color: var(--Gray-900, #1D2026);
     text-align: center;
-    font-family: Inter;
+    font-family: var(--font-inter);
     font-size: 40px;
     font-style: normal;
     font-weight: 600;
@@ -4978,7 +4980,7 @@ img.creator_img_2 {
 }
 .contact_page_form .contact_form label {
 	color: var(--Gray-900);
-	font-family: Inter;
+	font-family: var(--font-inter);
 	font-size: 14px;
     gap: 10px;
 	font-style: normal;
@@ -4987,7 +4989,7 @@ img.creator_img_2 {
 }
 .contact_page_form .contact_form input {
     color: var(--Gray-500);
-    font-family: Inter;
+    font-family: var(--font-inter);
     font-size: 16px;
     font-style: normal;
     font-weight: 400;

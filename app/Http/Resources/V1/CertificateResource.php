@@ -44,7 +44,7 @@ class CertificateResource extends JsonResource
             'claim_status' => $this->claim_status,
             'has_pdf' => ! empty($this->pdf_storage_path),
             'pdf_generated_at' => $this->pdf_generated_at?->toIso8601String(),
-            'evaluation_completed' => $this->questionnaireSubmission()->exists(),
+            'evaluation_completed' => (bool) ($this->questionnaire_submission_exists ?? $this->questionnaireSubmission()->exists()),
             'download_grant' => $this->when($this->relationLoaded('downloadGrants'), function () {
                 $latest = $this->downloadGrants->sortByDesc('created_at')->first();
                 if (! $latest) return null;

@@ -1,8 +1,6 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminAutocadLicenseController;
-use App\Http\Controllers\Admin\AdminCourseController;
-use App\Http\Controllers\Admin\AdminSessionController;
 use App\Http\Controllers\Admin\AdminSketchupLicenseController;
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\AutocadAuthorizationController;
@@ -104,7 +102,9 @@ Route::prefix('user')->group(function () {
 });
 
 // Admin Academy Pages
-Route::prefix('admin')->group(function () {
+// Legacy redirect entry points are protected too: guests are bounced to the
+// Next.js sign-in page and signed-in students receive 403.
+Route::prefix('admin')->middleware(['auth', AdminMiddleware::class])->group(function () {
     Route::get('/', fn () => redirect()->away(LegacyRedirectService::frontendUrl('admin/academy')))->name('admin.index');
 
     Route::prefix('academy')->name('admin.academy.')->group(function () {
@@ -216,38 +216,36 @@ Route::get('/sketchup/download', [SketchupDownloadController::class, 'download']
 Route::middleware('auth')->group(function () {
     Route::get('/sketchup/authorize', [SketchupAuthorizationController::class, 'show'])->name('sketchup.authorize');
     Route::post('/sketchup/authorize', [SketchupAuthorizationController::class, 'approve'])->middleware('throttle:10,1')->name('sketchup.approve');
+    Route::post('/sketchup/reject', [SketchupAuthorizationController::class, 'reject'])->name('sketchup.reject');
+    Route::get('/sketchup/approved', fn () => redirect()->away(LegacyRedirectService::frontendUrl('sketchup/approved')))->name('sketchup.approved');
+
     Route::get('/autocad/authorize', [AutocadAuthorizationController::class, 'show'])->name('autocad.authorize');
     Route::post('/autocad/authorize', [AutocadAuthorizationController::class, 'approve'])->middleware('throttle:10,1')->name('autocad.approve');
+    Route::post('/autocad/reject', [AutocadAuthorizationController::class, 'reject'])->name('autocad.reject');
+    Route::get('/autocad/approved', fn () => redirect()->away(LegacyRedirectService::frontendUrl('autocad/approved')))->name('autocad.approved');
 });
 
-// CAD Admin License Management
+// Legacy /admin/users Blade UI retired -> redirect to Next.js Admin Users & CAD Hub
 Route::middleware(['auth', AdminMiddleware::class])->group(function () {
-    Route::get('/admin/users', [AdminUserController::class, 'index'])->name('admin.users.index');
-    Route::get('/admin/users/{user}/sketchup-license/edit', fn (User $user) => view('Admin.users.sketchup', compact('user')))->name('admin.users.sketchup.edit');
+    Route::get('/admin/users', fn () => redirect()->away(LegacyRedirectService::frontendUrl('admin/academy/users')))->name('admin.users.index');
+    Route::get('/admin/users/{user}/sketchup-license/edit', fn () => redirect()->away(LegacyRedirectService::frontendUrl('admin/academy/users')))->name('admin.users.sketchup.edit');
+
+    // Preserved CAD/BIM JSON License Endpoints for existing CAD integrations & tests
     Route::get('/admin/users/{user}/sketchup-license', [AdminSketchupLicenseController::class, 'getSketchupLicense'])->name('admin.users.sketchup.get');
     Route::put('/admin/users/{user}/sketchup-license', [AdminSketchupLicenseController::class, 'updateSketchupLicense'])->name('admin.users.sketchup.update');
     Route::get('/admin/users/{user}/autocad-license', [AdminAutocadLicenseController::class, 'getAutocadLicense'])->name('admin.users.autocad.get');
     Route::put('/admin/users/{user}/autocad-license', [AdminAutocadLicenseController::class, 'updateAutocadLicense'])->name('admin.users.autocad.update');
     Route::get('/admin/users/{user}/maxtree-license', [AdminUserController::class, 'getMaxtreeLicense'])->name('admin.users.maxtree.get');
     Route::put('/admin/users/{user}/maxtree-license', [AdminUserController::class, 'updateMaxtreeLicense'])->name('admin.users.maxtree.update');
-    Route::put('/admin/users/{user}/courses', [AdminUserController::class, 'updateUserCourses'])->name('admin.users.courses.update');
-    Route::post('/admin/users/{user}/toggle-status', [AdminUserController::class, 'toggleStatus'])->name('admin.users.toggle_status');
-    Route::put('/admin/users/{user}', [AdminUserController::class, 'update'])->name('admin.users.update');
-    Route::delete('/admin/users/{user}', [AdminUserController::class, 'destroy'])->name('admin.users.destroy');
-
-    // Admin Course Management
-    Route::post('/admin/courses', [AdminCourseController::class, 'store'])->name('admin.courses.store');
-    Route::put('/admin/courses/{course}', [AdminCourseController::class, 'update'])->name('admin.courses.update');
-    Route::delete('/admin/courses/{course}', [AdminCourseController::class, 'destroy'])->name('admin.courses.destroy');
-    Route::get('/admin/courses/{course}/sessions', [AdminCourseController::class, 'getSessions'])->name('admin.courses.sessions');
-
-    // Admin Session Management
-    Route::post('/admin/courses/{course}/sessions', [AdminSessionController::class, 'store'])->name('admin.sessions.store');
-    Route::put('/admin/sessions/{session}', [AdminSessionController::class, 'update'])->name('admin.sessions.update');
-    Route::delete('/admin/sessions/{session}', [AdminSessionController::class, 'destroy'])->name('admin.sessions.destroy');
-    Route::post('/admin/sessions/reorder', [AdminSessionController::class, 'reorder'])->name('admin.sessions.reorder');
 });
 
-Route::fallback(function () {
-    return view('Errors.custom-404');
+Route::fallback(function (Request $request) {
+    if ($request->expectsJson() || $request->is('api/*') || $request->is('v1/*')) {
+        return response()->json([
+            'status' => 'error',
+            'message' => 'المسار المطلوب غير موجود.',
+        ], 404);
+    }
+
+    return redirect()->away(LegacyRedirectService::frontendUrl('404'));
 });

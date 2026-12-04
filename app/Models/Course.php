@@ -19,12 +19,28 @@ class Course extends Model
     use HasFactory, HasPublicUuid;
 
     protected $fillable = [
-        'uuid', 'title', 'description', 'price', 'image_path', 'certificate_template', 'default_certificate_template_id'
+        'uuid', 'title', 'description', 'price', 'image_path', 'certificate_template', 'default_certificate_template_id',
+        'catalog_placement', 'training_program', 'delivery_mode', 'has_digital_content', 'is_published',
     ];
+
+    protected $casts = [
+        'has_digital_content' => 'boolean',
+        'is_published' => 'boolean',
+    ];
+
+    public function instructors(): BelongsToMany
+    {
+        return $this->belongsToMany(Instructor::class, 'course_instructor')->withTimestamps();
+    }
 
     public function sessions(): HasMany
     {
         return $this->hasMany(Session::class);
+    }
+
+    public function topics(): HasMany
+    {
+        return $this->hasMany(CourseTopic::class)->orderBy('display_order');
     }
 
     public function users(): BelongsToMany

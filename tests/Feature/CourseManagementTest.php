@@ -31,6 +31,7 @@ class CourseManagementTest extends TestCase
         // Global Supervisor
         $this->supervisor = User::factory()->create([
             'is_admin' => true,
+            'is_supervisor' => true,
             'is_active' => true,
         ]);
 
@@ -330,5 +331,91 @@ class CourseManagementTest extends TestCase
                 'recent_audit_logs',
                 'courses',
             ]);
+    }
+
+    public function test_paginated_listing_returns_meta_and_respects_page_size(): void
+    {
+        for ($i = 1; $i <= 25; $i++) {
+            Course::create([
+                'title' => "Pagination Course {$i}",
+                'description' => 'Pagination coverage course',
+                'price' => 500 + $i,
+            ]);
+        }
+
+        $response = $this->actingAs($this->supervisor, 'sanctum')
+            ->getJson('/api/v1/admin/courses?per_page=9&page=1');
+
+        $response->assertOk()
+            ->assertJsonCount(9, 'data')
+            ->assertJsonPath('meta.current_page', 1)
+            ->assertJsonPath('meta.per_page', 9)
+            ->assertJsonPath('meta.total', 27)
+            ->assertJsonPath('meta.last_page', 3);
+
+        $this->actingAs($this->supervisor, 'sanctum')
+            ->getJson('/api/v1/admin/courses?per_page=9&page=3')
+            ->assertOk()
+            ->assertJsonCount(9, 'data')
+            ->assertJsonPath('meta.current_page', 3);
+    }
+
+    public function test_paginated_listing_keeps_search_and_filters_applied_across_pages(): void
+    {
+        for ($i = 1; $i <= 12; $i++) {
+            $course = Course::create([
+                'title' => "Landscape Batch {$i}",
+                'description' => 'Landscape design track',
+                'price' => 1000,
+            ]);
+            if ($i <= 10) {
+                Round::create([
+                    'course_id' => $course->id,
+                    'title' => "Active Round {$i}",
+                    'round_number' => $i,
+                    'type' => 'online',
+                    'capacity' => 30,
+                    'status' => 'active',
+                    'start_date' => now()->addDays($i),
+                    'end_date' => now()->addDays($i + 30),
+                    'is_project_required' => false,
+                    'created_by_admin_id' => $this->supervisor->id,
+                ]);
+            }
+        }
+
+        $page1 = $this->actingAs($this->supervisor, 'sanctum')
+            ->getJson('/api/v1/admin/courses?per_page=9&page=1&search=Landscape&round_status=active');
+        $page2 = $this->actingAs($this->supervisor, 'sanctum')
+            ->getJson('/api/v1/admin/courses?per_page=9&page=2&search=Landscape&round_status=active');
+
+        $page1->assertOk()->assertJsonCount(9, 'data')->assertJsonPath('meta.total', 10)->assertJsonPath('meta.last_page', 2);
+        $page2->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('meta.current_page', 2);
+
+        $page1Uuids = collect($page1->json('data'))->pluck('uuid');
+        $page2Uuids = collect($page2->json('data'))->pluck('uuid');
+        $this->assertCount(0, $page1Uuids->intersect($page2Uuids));
+    }
+
+    public function test_paginated_listing_scopes_course_admin_to_assigned_courses(): void
+    {
+        $response = $this->actingAs($this->courseAdmin, 'sanctum')
+            ->getJson('/api/v1/admin/courses?per_page=9&page=1');
+
+        $response->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('meta.last_page', 1);
+    }
+
+    public function test_paginated_listing_rejects_invalid_per_page_and_sort(): void
+    {
+        $this->actingAs($this->supervisor, 'sanctum')
+            ->getJson('/api/v1/admin/courses?per_page=500')
+            ->assertStatus(422);
+
+        $this->actingAs($this->supervisor, 'sanctum')
+            ->getJson('/api/v1/admin/courses?sort_by=bogus')
+            ->assertStatus(422);
     }
 }

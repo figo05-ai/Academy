@@ -1,0 +1,85 @@
+{
+    "page": {
+        "orientation": "L",
+        "width_mm": 297,
+        "height_mm": 210
+    },
+    "render_only": [
+        "student_name_english",
+        "certificate_number",
+        "qr_code"
+    ],
+    "background_image_path": {
+        "file": "storage/app/certificate-assets/tod/TOD-clean.png",
+        "type": "PNG",
+        "x": 0,
+        "y": 0,
+        "width_mm": 297,
+        "height_mm": 210
+    },
+    "background_source": {
+        "file": "cer/TOD.webp",
+        "width_px": 2000,
+        "height_px": 1414,
+        "px_to_mm": 0.1485,
+        "cleaning_regions": [
+            {
+                "id": "old_student_name",
+                "x_px": 424,
+                "y_px": 536,
+                "w_px": 1154,
+                "h_px": 98,
+                "mask": "blue ink only (b-r > 25 and luminance < 235), 3px dilation, row/column interpolation"
+            },
+            {
+                "id": "old_certificate_number",
+                "x_px": 283,
+                "y_px": 1261,
+                "w_px": 334,
+                "h_px": 31,
+                "mask": "dark ink only (luminance < 235), 3px dilation, row/column interpolation"
+            }
+        ],
+        "untouched_regions": [
+            "Certificate No.: label (x < 283)",
+            "navy rules at y 1253-1260 and y >= 1302",
+            "Issued in: November 2026 (x >= 1230, y 1264-1290)",
+            "header bands, logos, watermark, all course text"
+        ]
+    },
+    "student_name_english": {
+        "x": 58.574,
+        "baseline_y": 93.41,
+        "w": 180,
+        "max_width": 176,
+        "align": "C",
+        "font": "TODName",
+        "font_file": "Anton-Regular.json",
+        "font_dir": "storage/app/certificate-assets/fonts",
+        "style": "",
+        "size": 43.1,
+        "min_size": 14,
+        "uppercase": true,
+        "color": [1, 51, 117]
+    },
+    "certificate_number": {
+        "x": 42.58,
+        "baseline_y": 191.36,
+        "w": 70,
+        "max_width": 62,
+        "align": "L",
+        "font": "TODNumber",
+        "font_file": "LiberationSans-Regular.json",
+        "font_dir": "storage/app/certificate-assets/fonts",
+        "style": "",
+        "size": 15.1,
+        "min_size": 8,
+        "prefix": "LTO-",
+        "color": [2, 2, 2]
+    },
+    "qr_code": {
+        "x": 246.88,
+        "y": 34.34,
+        "size": 39.72
+    }
+}

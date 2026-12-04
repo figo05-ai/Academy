@@ -5,6 +5,7 @@ import Link from "next/link";
 import { trainingPageData } from "@/data/training";
 import { recordInstructorReferrer } from "@/components/instructors/navigation";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
+import DynamicProgramCourses from "./DynamicProgramCourses";
 
 export default function TechnicalOfficeSection() {
   const { technicalOfficeDiploma } = trainingPageData;
@@ -155,6 +156,8 @@ export default function TechnicalOfficeSection() {
             </div>
           ))}
         </div>
+
+        <DynamicProgramCourses program="technical_office_diploma" />
       </div>
     </section>
   );

@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 
 interface AdminNavigationProps {
-  currentSection?: "overview" | "courses" | "rounds" | "certificates" | "students" | "projects" | "audit";
+  currentSection?: "overview" | "courses" | "tools" | "rounds" | "certificates" | "questionnaires" | "users" | "students" | "projects" | "audit" | "audit-logs";
   breadcrumbs?: { label: string; href?: string }[];
 }
 
@@ -16,7 +16,9 @@ export default function AdminNavigation({
   const pathname = usePathname();
   const { user } = useAuth();
 
-  const isSupervisor = Boolean(user?.is_supervisor ?? true);
+  // Supervisor-only tools must default to hidden until the backend profile
+  // confirms the role (no optimistic default).
+  const isSupervisor = user?.is_supervisor === true;
 
   const navItems = [
     {
@@ -34,12 +36,44 @@ export default function AdminNavigation({
       isActive: currentSection === "courses" || pathname.startsWith("/admin/academy/courses"),
     },
     {
+      id: "tools",
+      label: "إدارة الأدوات الهندسية",
+      icon: "fa-solid fa-toolbox",
+      href: "/admin/academy/tools",
+      isActive: currentSection === "tools" || pathname.startsWith("/admin/academy/tools"),
+    },
+    {
       id: "certificates",
       label: "الشهادات والاعتمادات",
       icon: "fa-solid fa-award",
       href: "/admin/academy/certificates",
       isActive: currentSection === "certificates" || pathname.startsWith("/admin/academy/certificates"),
     },
+    {
+      id: "questionnaires",
+      label: "نماذج التقييم والاستبيانات",
+      icon: "fa-solid fa-clipboard-question",
+      href: "/admin/academy/questionnaires",
+      isActive: currentSection === "questionnaires" || pathname.startsWith("/admin/academy/questionnaires"),
+    },
+    ...(isSupervisor
+      ? [
+          {
+            id: "users",
+            label: "المستخدمون وتراخيص CAD",
+            icon: "fa-solid fa-users-gear",
+            href: "/admin/academy/users",
+            isActive: currentSection === "users" || pathname.startsWith("/admin/academy/users"),
+          },
+          {
+            id: "audit-logs",
+            label: "سجل الرقابة والتدقيق",
+            icon: "fa-solid fa-shield-halved",
+            href: "/admin/academy/audit-logs",
+            isActive: currentSection === "audit-logs" || pathname.startsWith("/admin/academy/audit-logs"),
+          },
+        ]
+      : []),
     {
       id: "gallery",
       label: "معرض المشاريع المعتمدة",
@@ -52,14 +86,8 @@ export default function AdminNavigation({
   return (
     <div className="admin-navigation-wrapper mb-4" dir="rtl">
       {/* Top Bar with Role & Breadcrumbs */}
-      <div
-        className="card border-0 shadow-sm p-3 rounded-4 mb-3"
-        style={{
-          backgroundColor: "#ffffff",
-          border: "1px solid var(--border-color)",
-        }}
-      >
-        <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+      <div className="admin-breadcrumb-bar">
+        <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 w-100">
           {/* Breadcrumbs */}
           <nav aria-label="breadcrumb">
             <ol className="breadcrumb mb-0 align-items-center small" style={{ fontSize: "13px" }}>
@@ -119,35 +147,21 @@ export default function AdminNavigation({
       </div>
 
       {/* Main Admin Navigation Tabs */}
-      <div
-        className="card border-0 shadow-sm p-2 rounded-4"
-        style={{
-          backgroundColor: "#ffffff",
-          border: "1px solid var(--border-color)",
-        }}
-      >
-        <div className="d-flex align-items-center gap-2 overflow-x-auto pb-1 pb-md-0" style={{ scrollbarWidth: "none" }}>
+      <nav className="admin-subnav-shell" aria-label="أقسام إدارة الأكاديمية">
+        <div className="admin-subnav">
           {navItems.map((item) => (
             <Link
               key={item.id}
               href={item.href}
-              className={`btn rounded-pill px-3.5 py-2 text-nowrap d-flex align-items-center gap-2 fw-bold text-decoration-none transition-all ${
-                item.isActive
-                  ? "btn-success text-white shadow-sm"
-                  : "btn-light text-secondary border-0"
-              }`}
-              style={{
-                backgroundColor: item.isActive ? "var(--brand-action)" : "transparent",
-                color: item.isActive ? "#ffffff" : "var(--text-secondary)",
-                fontSize: "13.5px",
-              }}
+              className={`admin-subnav-link ${item.isActive ? "is-active" : ""}`}
+              aria-current={item.isActive ? "page" : undefined}
             >
-              <i className={item.icon} style={{ fontSize: "14px" }}></i>
+              <i className={item.icon} aria-hidden="true"></i>
               <span>{item.label}</span>
             </Link>
           ))}
         </div>
-      </div>
+      </nav>
     </div>
   );
 }

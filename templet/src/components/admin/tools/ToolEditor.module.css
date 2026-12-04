@@ -1,0 +1,218 @@
+/* ─── Editor wrapper ──────────────────────────────────── */
+.editor {
+    --ed-green:  #154a30;
+    --ed-forest: #183830;
+    --ed-border: #e1e9e5;
+    --ed-pale:   #f2f8f5;
+    --ed-muted:  #697b76;
+}
+
+/* ─── Loading state ───────────────────────────────────── */
+.loadingWrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 60px 20px;
+    color: var(--ed-muted);
+    font-size: 15px;
+}
+.loadingWrap i { font-size: 20px; }
+
+/* ─── Alerts ──────────────────────────────────────────── */
+.alertDanger, .alertSuccess {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.7;
+    margin-bottom: 16px;
+}
+.alertDanger  { background: #fff0f0; border: 1px solid #f1c9cc; color: #9d2634; }
+.alertSuccess { background: #e9f7ed; border: 1px solid #c3e7d0; color: #135a3d; }
+.alertDanger i, .alertSuccess i { margin-top: 2px; flex-shrink: 0; font-size: 15px; }
+.errorList { margin: 4px 0 0 0; padding-inline-start: 18px; }
+.errorList li { margin-bottom: 2px; }
+
+/* ─── Info box (replaces Bootstrap alert-light) ───────── */
+.infoBox {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 11px 14px;
+    border-radius: 9px;
+    background: var(--ed-pale);
+    border: 1px solid var(--ed-border);
+    color: var(--ed-forest);
+    font-size: 13px;
+    line-height: 1.7;
+    margin-bottom: 18px;
+}
+.infoBox i { margin-top: 2px; flex-shrink: 0; color: var(--ed-green); }
+
+/* ─── Tab card ────────────────────────────────────────── */
+.tabCard {
+    background: #fff;
+    border: 1px solid var(--ed-border);
+    border-radius: 16px;
+    overflow: hidden;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 10px rgb(16 49 38 / 4%);
+}
+
+/* ─── Tab bar ─────────────────────────────────────────── */
+.tabBar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 10px 14px;
+    background: #f8faf9;
+    border-bottom: 1px solid var(--ed-border);
+    scrollbar-width: none;
+}
+.tabBar::-webkit-scrollbar { display: none; }
+
+.tabBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid #d8e5de;
+    background: #fff;
+    color: #4a6358;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s;
+    flex-shrink: 0;
+}
+.tabBtn:hover { background: #edf7f1; border-color: #a8ccba; color: var(--ed-forest); }
+.tabBtn:focus-visible { outline: 3px solid #82bda0; outline-offset: 2px; }
+.tabBtn i { font-size: 12px; opacity: .8; }
+
+.tabBtn.active {
+    background: var(--ed-green);
+    color: #fff;
+    border-color: var(--ed-green);
+    box-shadow: 0 2px 8px rgb(21 74 48 / 25%);
+}
+.tabBtn.active i { opacity: 1; }
+.tabBtn.active:hover { background: #0d3926; border-color: #0d3926; }
+
+/* ─── Hint / muted text ───────────────────────────────── */
+.hintText { font-size: 13px; color: var(--ed-muted); margin-bottom: 16px; }
+
+/* ─── Empty state (media / history) ──────────────────── */
+.emptyMedia {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 40px 20px;
+    color: var(--ed-muted);
+    text-align: center;
+}
+.emptyMedia i { font-size: 32px; opacity: .4; }
+.emptyMedia span { font-size: 13px; }
+
+/* ─── Preview action buttons ──────────────────────────── */
+.previewActions { display: flex; flex-wrap: wrap; gap: 10px; }
+.previewBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 16px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid var(--ed-green);
+    background: var(--ed-green);
+    color: #fff;
+    transition: background 0.15s;
+}
+.previewBtn:hover { background: #0d3926; color: #fff; }
+.previewBtnSecondary {
+    background: #fff;
+    color: var(--ed-forest);
+    border-color: var(--ed-border);
+}
+.previewBtnSecondary:hover { background: var(--ed-pale); color: var(--ed-forest); }
+
+/* ─── History table ───────────────────────────────────── */
+.historyTable { overflow-x: auto; }
+.historyTable table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.historyTable th {
+    padding: 9px 14px;
+    text-align: right;
+    font-weight: 700;
+    color: var(--ed-forest);
+    background: var(--ed-pale);
+    border-bottom: 2px solid var(--ed-border);
+}
+.historyTable td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--ed-border);
+    vertical-align: middle;
+}
+.historyTable tbody tr:last-child td { border-bottom: none; }
+.historyTable tbody tr:hover { background: var(--ed-pale); }
+.historyDate { color: var(--ed-muted); font-size: 12px; }
+
+/* ─── Form footer (back + save) ───────────────────────── */
+.formFooter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 0 4px;
+    border-top: 1px solid var(--ed-border);
+    margin-top: 8px;
+    flex-wrap: wrap;
+}
+.backBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 40px;
+    padding: 0 18px;
+    border-radius: 10px;
+    border: 1px solid var(--ed-border);
+    background: #fff;
+    color: var(--ed-forest);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.15s;
+}
+.backBtn:hover { background: var(--ed-pale); color: var(--ed-forest); }
+
+.saveBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 24px;
+    border-radius: 10px;
+    border: none;
+    background: var(--ed-green);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgb(21 74 48 / 20%);
+    transition: background 0.15s, box-shadow 0.15s;
+}
+.saveBtn:hover:not(:disabled) { background: #0d3926; }
+.saveBtn:disabled { opacity: .6; cursor: not-allowed; }

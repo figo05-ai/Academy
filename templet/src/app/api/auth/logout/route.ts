@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { normalizeNetworkError } from "@/lib/messages";
 
 const LARAVEL_API_URL = process.env.BACKEND_INTERNAL_URL
   ? `${process.env.BACKEND_INTERNAL_URL.replace(/\/+$/, "")}/api`
@@ -56,16 +57,24 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Always clear the session cookie
+    // Always clear the session cookie across all paths
+    cookieStore.set("academy_session", "", {
+      path: "/",
+      maxAge: 0,
+      expires: new Date(0),
+      httpOnly: true,
+      sameSite: "lax",
+    });
     cookieStore.delete("academy_session");
 
     return NextResponse.json({
       ok: true,
       message: "تم تسجيل الخروج بنجاح.",
     });
-  } catch (error: any) {
+  } catch {
+    const normalized = normalizeNetworkError();
     return NextResponse.json(
-      { ok: false, message: error?.message || "حدث خطأ أثناء تسجيل الخروج." },
+      { ok: false, message: normalized.message },
       { status: 500 }
     );
   }

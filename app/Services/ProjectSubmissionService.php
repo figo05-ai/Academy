@@ -428,4 +428,42 @@ class ProjectSubmissionService
             return $submission;
         });
     }
+
+    /**
+     * Unpublish or toggle publication of a submission in the public showcase gallery.
+     */
+    public function toggleGalleryPublication(
+        User $admin,
+        StudentProjectSubmission $submission,
+        bool $publish
+    ): StudentProjectSubmission {
+        return DB::transaction(function () use ($admin, $submission, $publish) {
+            $submission = StudentProjectSubmission::where('id', $submission->id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($publish && $submission->status !== 'approved') {
+                throw ValidationException::withMessages([
+                    'status' => 'لا يمكن نشر مشروع لم تتم الموافقة عليه واعتماده أولاً.',
+                ]);
+            }
+
+            $oldPublished = (bool) $submission->is_published_to_works;
+
+            $submission->update([
+                'is_published_to_works' => $publish,
+                'published_at' => $publish ? now() : null,
+            ]);
+
+            AuditLog::record(
+                $admin,
+                $publish ? 'project.published_to_gallery' : 'project.unpublished_from_gallery',
+                $submission,
+                ['is_published_to_works' => $oldPublished],
+                ['is_published_to_works' => $publish]
+            );
+
+            return $submission;
+        });
+    }
 }

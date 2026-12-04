@@ -32,6 +32,17 @@ class CourseAdminResource extends JsonResource
             'image_url' => $imageUrl,
             'certificate_template' => $this->certificate_template,
             'default_certificate_template_id' => $this->default_certificate_template_id ? true : false,
+            'catalog_placement' => $this->catalog_placement ?? 'general',
+            'training_program' => $this->training_program,
+            'delivery_mode' => $this->delivery_mode,
+            'has_digital_content' => (bool) ($this->has_digital_content ?? false),
+            'is_published' => (bool) ($this->is_published ?? true),
+            'instructors' => $this->instructors ? $this->instructors->map(fn ($inst) => [
+                'id' => $inst->id,
+                'uuid' => $inst->uuid,
+                'slug' => $inst->slug,
+                'name' => $inst->name,
+            ])->values() : [],
             'rounds_count' => (int) ($this->rounds_count ?? 0),
             'active_rounds_count' => (int) ($this->active_rounds_count ?? 0),
             'draft_rounds_count' => (int) ($this->draft_rounds_count ?? 0),
@@ -59,6 +70,14 @@ class CourseAdminResource extends JsonResource
                     'description' => $session->description,
                     'drive_link' => $session->drive_link,
                     'facebook_group_link' => $session->facebook_group_link,
+                ]);
+            }),
+            'topics' => $this->whenLoaded('topics', function () {
+                return $this->topics->values()->map(fn ($topic) => [
+                    'id' => $topic->id,
+                    'title' => $topic->title,
+                    'description' => $topic->description,
+                    'display_order' => $topic->display_order,
                 ]);
             }),
             'rounds' => $this->whenLoaded('rounds', function () {

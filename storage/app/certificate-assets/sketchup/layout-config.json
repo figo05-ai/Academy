@@ -1,0 +1,107 @@
+{
+    "page": {
+        "orientation": "L",
+        "width_mm": 297,
+        "height_mm": 210
+    },
+    "render_only": [
+        "student_name_english",
+        "certificate_number",
+        "qr_code"
+    ],
+    "template_name": "SketchUp",
+    "background_image_path": {
+        "file": "storage/app/certificate-assets/sketchup/sketchup-clean.png",
+        "type": "PNG",
+        "x": 0,
+        "y": 0,
+        "width_mm": 297,
+        "height_mm": 210
+    },
+    "background_source": {
+        "file": "cer/SketchUp .webp",
+        "width_px": 2000,
+        "height_px": 1414,
+        "px_to_mm": 0.1485,
+        "cleaning_regions": [
+            {
+                "id": "old_student_name",
+                "ink_box_px": [
+                    476,
+                    561,
+                    1525,
+                    640
+                ],
+                "old_text": "BADR NASER MOHAMMED ALABD",
+                "mask": "navy ink (b-r>22, g-r>5, lum<238) grown from the core glyphs, 3 px dilation, harmonic (Laplace/SOR) inpaint"
+            },
+            {
+                "id": "old_certificate_number",
+                "ink_box_px": [
+                    289,
+                    1264,
+                    606,
+                    1290
+                ],
+                "mask": "dark ink (lum<238) inside the band between the navy footer rules, 3 px dilation, harmonic (Laplace/SOR) inpaint"
+            }
+        ],
+        "untouched_regions": [
+            "Certificate No.: label",
+            "both navy footer rules",
+            "landscape-technical-office.com and Issued in: <date>",
+            "header bands, logos, watermark, all course text"
+        ]
+    },
+    "student_name_english": {
+        "x": 58.574,
+        "baseline_y": 94.89,
+        "w": 180.0,
+        "max_width": 176.0,
+        "align": "C",
+        "font": "sketchupName",
+        "font_file": "Anton-Regular.json",
+        "font_dir": "storage/app/certificate-assets/fonts",
+        "style": "",
+        "size": 37.7,
+        "min_size": 14,
+        "uppercase": true,
+        "color": [
+            1,
+            51,
+            117
+        ]
+    },
+    "certificate_number": {
+        "x": 42.728,
+        "baseline_y": 191.36,
+        "w": 70,
+        "max_width": 62,
+        "align": "L",
+        "font": "sketchupNo",
+        "font_file": "LiberationSans-Regular.json",
+        "font_dir": "storage/app/certificate-assets/fonts",
+        "style": "",
+        "size": 15.1,
+        "min_size": 8,
+        "prefix": "LTO-",
+        "color": [
+            2,
+            2,
+            2
+        ]
+    },
+    "qr_code": {
+        "x": 246.88,
+        "y": 34.34,
+        "size": 39.72,
+        "source": "tod-position",
+        "score": {
+            "p99_dev": 0.0,
+            "max_dev": 0.0,
+            "min_lum": 255.0,
+            "ink_px": 0,
+            "median": 255.0
+        }
+    }
+}

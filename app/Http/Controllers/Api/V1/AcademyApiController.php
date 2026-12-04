@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Api\V1;
 use App\Models\AuditLog;
 use App\Models\Certificate;
 use App\Models\CertificateRequest;
+use App\Models\CertificateTemplate;
 use App\Models\Course;
 use App\Models\Project;
 use App\Models\QuestionnaireQuestion;
 use App\Models\QuestionnaireSubmission;
 use App\Models\Round;
 use App\Models\RoundEnrollment;
+use App\Models\RoundInvitationLink;
 use App\Models\Session;
 use App\Models\StudentProjectSubmission;
 use App\Models\User;
@@ -20,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -44,7 +47,7 @@ class AcademyApiController extends Controller
             ]);
         }
 
-        $token = $user->createToken('academy-nextjs')->plainTextToken;
+        $token = $this->createBrowserToken($user);
 
         return response()->json([
             'success' => true,
@@ -54,7 +57,212 @@ class AcademyApiController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'is_admin' => (bool) $user->is_admin,
+                'is_supervisor' => (bool) $user->isSupervisor(),
+                'can_manage_tools' => $user->canManageTools(),
             ],
+        ]);
+    }
+
+    /**
+     * Register a new student account.
+     */
+    public function register(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email',
+            'password' => 'required|string|min:8|confirmed',
+            'official_english_name' => 'nullable|string|max:255',
+        ], [
+            'name.required' => 'الاسم الكامل مطلوب.',
+            'email.required' => 'البريد الإلكتروني مطلوب.',
+            'email.email' => 'يرجى إدخال بريد إلكتروني صحيح.',
+            'email.unique' => 'هذا البريد الإلكتروني مسجل بالفعل لدينا.',
+            'password.required' => 'كلمة المرور مطلوبة.',
+            'password.min' => 'يجب ألا تقل كلمة المرور عن 8 أحرف.',
+            'password.confirmed' => 'تأكيد كلمة المرور غير متطابق.',
+        ]);
+
+        $user = User::create([
+            'name' => trim($validated['name']),
+            'email' => strtolower(trim($validated['email'])),
+            'password' => Hash::make($validated['password']),
+            'official_english_name' => ! empty($validated['official_english_name']) ? trim($validated['official_english_name']) : null,
+            'is_admin' => false,
+            'is_active' => true,
+        ]);
+
+        app(\App\Services\ConsentOutboxService::class)->recordConsent(
+            $user,
+            'terms_and_privacy',
+            [
+                'action' => 'student_registration',
+                'email' => $user->email,
+                'terms_version' => '1.0',
+            ],
+            $request->ip(),
+            $request->userAgent()
+        );
+
+        $token = $this->createBrowserToken($user);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم إنشاء حسابك في أكاديمية المكتب الفني بنجاح.',
+            'token' => $token,
+            'user' => [
+                'uuid' => $user->uuid,
+                'name' => $user->name,
+                'email' => $user->email,
+                'is_admin' => false,
+                'is_supervisor' => false,
+            ],
+        ], 201);
+    }
+
+    /**
+     * Browser-facing tokens inherit the configured session lifetime so the BFF
+     * cannot keep a first-party login alive indefinitely.
+     */
+    private function createBrowserToken(User $user): string
+    {
+        $expiresAt = now()->addMinutes((int) config('session.lifetime', 120));
+
+        return $user->createToken('academy-nextjs', ['*'], $expiresAt)->plainTextToken;
+    }
+
+    /**
+     * Update student profile.
+     */
+    public function updateProfile(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'name' => 'sometimes|required|string|max:255',
+            'official_english_name' => 'nullable|string|max:255',
+            'current_password' => 'required_with:new_password|string',
+            'new_password' => 'nullable|string|min:8|confirmed',
+        ], [
+            'current_password.required_with' => 'يرجى إدخال كلمة المرور الحالية لتأكيد التغيير.',
+            'new_password.min' => 'يجب ألا تقل كلمة المرور الجديدة عن 8 أحرف.',
+            'new_password.confirmed' => 'تأكيد كلمة المرور الجديدة غير متطابق.',
+        ]);
+
+        if (isset($validated['new_password'])) {
+            if (! Hash::check($validated['current_password'], $user->password)) {
+                throw ValidationException::withMessages([
+                    'current_password' => ['كلمة المرور الحالية غير صحيحة.'],
+                ]);
+            }
+            $user->password = Hash::make($validated['new_password']);
+        }
+
+        if (isset($validated['name'])) {
+            $user->name = trim($validated['name']);
+        }
+
+        if (array_key_exists('official_english_name', $validated)) {
+            if ($user->is_english_name_locked && $user->official_english_name !== $validated['official_english_name']) {
+                throw ValidationException::withMessages([
+                    'official_english_name' => ['تم تثبيت واعتماد الاسم الإنجليزي مسبقاً في الشهادات المعتمدة ولا يمكن تعديله إلا عبر المشرف العام.'],
+                ]);
+            }
+            $user->official_english_name = $validated['official_english_name'] ? trim($validated['official_english_name']) : null;
+        }
+
+        $user->save();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم تحديث بياناتك الشخصية بنجاح.',
+            'user' => [
+                'uuid' => $user->uuid,
+                'name' => $user->name,
+                'email' => $user->email,
+                'official_english_name' => $user->official_english_name,
+                'is_english_name_locked' => (bool) $user->is_english_name_locked,
+                'is_admin' => (bool) $user->is_admin,
+                'is_supervisor' => (bool) $user->isSupervisor(),
+            ],
+        ]);
+    }
+
+    /**
+     * Request a password reset token.
+     */
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => 'required|email',
+        ]);
+
+        $user = User::where('email', strtolower(trim($validated['email'])))->first();
+
+        if (! $user) {
+            return response()->json([
+                'success' => true,
+                'message' => 'إذا كان البريد الإلكتروني مسجلاً لدينا، فستتلقى رمز استعادة كلمة المرور.',
+            ]);
+        }
+
+        $token = strtoupper(bin2hex(random_bytes(3)));
+
+        DB::table('password_reset_tokens')->updateOrInsert(
+            ['email' => $user->email],
+            [
+                'token' => Hash::make($token),
+                'created_at' => now(),
+            ]
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم إنشاء رمز استعادة كلمة المرور بنجاح.',
+            'reset_code' => app()->environment('local', 'testing') ? $token : null,
+        ]);
+    }
+
+    /**
+     * Reset password using token/code.
+     */
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => 'required|email',
+            'token' => 'required|string',
+            'password' => 'required|string|min:8|confirmed',
+        ], [
+            'password.min' => 'يجب ألا تقل كلمة المرور عن 8 أحرف.',
+            'password.confirmed' => 'تأكيد كلمة المرور غير متطابق.',
+        ]);
+
+        $record = DB::table('password_reset_tokens')
+            ->where('email', strtolower(trim($validated['email'])))
+            ->first();
+
+        if (! $record || ! Hash::check($validated['token'], $record->token)) {
+            throw ValidationException::withMessages([
+                'token' => ['رمز الاستعادة غير صحيح أو انتهت صلاحيته.'],
+            ]);
+        }
+
+        if (\Illuminate\Support\Carbon::parse($record->created_at)->addHours(2)->isPast()) {
+            DB::table('password_reset_tokens')->where('email', $record->email)->delete();
+            throw ValidationException::withMessages([
+                'token' => ['انتهت صلاحية رمز الاستعادة (صالح لمدة ساعتين). يرجى طلب رمز جديد.'],
+            ]);
+        }
+
+        $user = User::where('email', $record->email)->firstOrFail();
+        $user->password = Hash::make($validated['password']);
+        $user->save();
+
+        DB::table('password_reset_tokens')->where('email', $record->email)->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم تغيير كلمة المرور بنجاح. يمكنك الآن تسجيل الدخول بحسابك.',
         ]);
     }
 
@@ -72,6 +280,7 @@ class AcademyApiController extends Controller
                 'email' => $user->email,
                 'is_admin' => (bool) $user->is_admin,
                 'is_supervisor' => (bool) $user->isSupervisor(),
+                'can_manage_tools' => $user->canManageTools(),
                 'official_english_name' => $user->official_english_name,
                 'is_english_name_locked' => (bool) $user->is_english_name_locked,
             ],
@@ -150,24 +359,28 @@ class AcademyApiController extends Controller
                 ];
             });
 
-        $activeCoursesCount = $user->courses()->wherePivot('status', 'active')->count();
+        // Load the legacy catalogue once and derive the aggregate counters from
+        // the same collection. The previous implementation ran a Session query
+        // plus the completed-session query inside the map (an N+1).
+        $legacyCourseRows = $user->courses()->withCount('sessions')->get();
+        $activeCoursesCount = $legacyCourseRows
+            ->filter(fn ($course) => ($course->pivot->status ?? 'active') === 'active')
+            ->count();
+        $completedSessionsCount = DB::table('session_user')
+            ->where('user_id', $user->id)
+            ->where('is_completed', 1)
+            ->pluck('session_id')
+            ->count();
 
-        $legacyCourses = $user->courses()->get()->map(function ($c) use ($user) {
-            $sessions = Session::where('course_id', $c->id)->orderBy('order_number')->get();
-            $completedSessionIds = DB::table('session_user')
-                ->where('user_id', $user->id)
-                ->where('is_completed', 1)
-                ->pluck('session_id')
-                ->toArray();
-
+        $legacyCourses = $legacyCourseRows->map(function ($c) use ($completedSessionsCount) {
             return [
                 'uuid' => $c->uuid,
                 'title' => $c->title,
                 'description' => $c->description,
                 'image_url' => $c->image_path ? '/storage/' . ltrim($c->image_path, '/') : null,
                 'status' => $c->pivot->status ?? 'active',
-                'sessions_count' => $sessions->count(),
-                'completed_sessions_count' => count($completedSessionIds),
+                'sessions_count' => $c->sessions_count,
+                'completed_sessions_count' => $completedSessionsCount,
             ];
         });
 
@@ -194,11 +407,12 @@ class AcademyApiController extends Controller
     {
         $user = $request->user();
         $isSupervisor = $user->isSupervisor();
+        $assignedCourseIds = $isSupervisor ? collect() : $user->assignedCourses()->pluck('courses.id');
 
         // 1. Courses metrics
         $coursesQuery = Course::query();
         if (! $isSupervisor) {
-            $coursesQuery->whereIn('courses.id', $user->assignedCourses()->pluck('courses.id'));
+            $coursesQuery->whereIn('courses.id', $assignedCourseIds);
         }
         $totalCourses = (clone $coursesQuery)->count();
         $coursesWithActiveRounds = (clone $coursesQuery)->whereHas('rounds', fn ($q) => $q->where('status', 'active'))->count();
@@ -207,7 +421,7 @@ class AcademyApiController extends Controller
         // 2. Rounds metrics
         $roundsQuery = Round::query();
         if (! $isSupervisor) {
-            $roundsQuery->whereIn('course_id', $user->assignedCourses()->pluck('courses.id'));
+            $roundsQuery->whereIn('course_id', $assignedCourseIds);
         }
         $totalRounds = (clone $roundsQuery)->count();
         $activeRounds = (clone $roundsQuery)->where('status', 'active')->count();
@@ -222,22 +436,21 @@ class AcademyApiController extends Controller
             ->distinct('user_id')
             ->count('user_id');
 
-        $legacyStudentsCount = 0;
         if ($isSupervisor) {
             $legacyStudentsCount = DB::table('course_user')->where('status', 'active')->distinct('user_id')->count('user_id');
+            $totalRegisteredStudents = User::where('is_admin', false)->count();
         } else {
-            $assignedCourseIds = $user->assignedCourses()->pluck('courses.id');
             $legacyStudentsCount = DB::table('course_user')
                 ->whereIn('course_id', $assignedCourseIds)
                 ->where('status', 'active')
                 ->distinct('user_id')
                 ->count('user_id');
+            $totalRegisteredStudents = $roundStudentsCount + $legacyStudentsCount;
         }
 
         $totalCapacity = (clone $roundsQuery)->where('status', 'active')->sum('capacity');
         $activeEnrolled = (clone $roundsQuery)->where('status', 'active')->sum('enrolled_count');
         $occupancyPct = $totalCapacity > 0 ? (int) round(($activeEnrolled / $totalCapacity) * 100) : 0;
-        $totalRegisteredStudents = User::where('is_admin', false)->count();
 
         // 4. Graduation Projects metrics
         $submissionsQuery = StudentProjectSubmission::whereIn('round_id', $scopedRoundIds);
@@ -251,13 +464,18 @@ class AcademyApiController extends Controller
         $pendingCertRequests = (clone $certRequestsQuery)->whereIn('status', ['awaiting_english_name', 'approved', 'processing'])->count();
         $certificatesQuery = Certificate::whereIn('round_id', $scopedRoundIds);
         $issuedCertificates = (clone $certificatesQuery)->where('is_active', true)->count();
-        $pendingHistoricalClaims = Certificate::where('is_historical', true)->where('claim_status', 'pending_approval')->count();
-        $approvedHistoricalClaims = Certificate::where('is_historical', true)->where('claim_status', 'approved')->count();
+
+        $historicalClaimsQuery = Certificate::where('is_historical', true);
+        if (! $isSupervisor) {
+            $historicalClaimsQuery->whereIn('course_id', $assignedCourseIds);
+        }
+        $pendingHistoricalClaims = (clone $historicalClaimsQuery)->where('claim_status', 'pending_approval')->count();
+        $approvedHistoricalClaims = (clone $historicalClaimsQuery)->where('claim_status', 'approved')->count();
 
         // 6. Questionnaires metrics
         $questionnairesQuery = QuestionnaireSubmission::query();
         if (! $isSupervisor) {
-            $questionnairesQuery->whereIn('course_id', $user->assignedCourses()->pluck('courses.id'));
+            $questionnairesQuery->whereIn('course_id', $assignedCourseIds);
         }
         $totalQuestionnaireSubmissions = (clone $questionnairesQuery)->count();
 
@@ -271,7 +489,7 @@ class AcademyApiController extends Controller
                 'title' => 'مشاريع تخرج بانتظار المراجعة والاعتماد',
                 'description' => "يوجد {$pendingProjectReviews} مشروع تخرج تم تسليمه ويتطلب قرار المراجعة.",
                 'count' => $pendingProjectReviews,
-                'link' => '/admin/academy/rounds',
+                'link' => '/admin/academy/courses',
             ];
         }
         if ($pendingCertRequests > 0) {
@@ -316,8 +534,37 @@ class AcademyApiController extends Controller
         }
 
         // 8. Recent Administrative Actions (Audit Logs)
-        $recentAuditLogs = AuditLog::with('admin:id,uuid,name,email')
-            ->latest('created_at')
+        $auditLogsQuery = AuditLog::with('admin:id,uuid,name,email')->latest('created_at');
+        if (! $isSupervisor) {
+            $enrollmentIds = RoundEnrollment::whereIn('round_id', $scopedRoundIds)->pluck('id');
+            $linkIds = RoundInvitationLink::whereIn('round_id', $scopedRoundIds)->pluck('id');
+            $submissionIds = StudentProjectSubmission::whereIn('round_id', $scopedRoundIds)->pluck('id');
+            $certIds = Certificate::whereIn('course_id', $assignedCourseIds)->pluck('id');
+            $certRequestIds = CertificateRequest::whereIn('round_id', $scopedRoundIds)->pluck('id');
+            $templateIds = CertificateTemplate::whereIn('course_id', $assignedCourseIds)->pluck('id');
+
+            $auditLogsQuery->where(function ($q) use (
+                $assignedCourseIds,
+                $scopedRoundIds,
+                $enrollmentIds,
+                $linkIds,
+                $submissionIds,
+                $certIds,
+                $certRequestIds,
+                $templateIds
+            ) {
+                $q->where(fn ($sub) => $sub->where('entity_type', 'Course')->whereIn('entity_id', $assignedCourseIds))
+                    ->orWhere(fn ($sub) => $sub->where('entity_type', 'Round')->whereIn('entity_id', $scopedRoundIds))
+                    ->orWhere(fn ($sub) => $sub->where('entity_type', 'RoundEnrollment')->whereIn('entity_id', $enrollmentIds))
+                    ->orWhere(fn ($sub) => $sub->where('entity_type', 'RoundInvitationLink')->whereIn('entity_id', $linkIds))
+                    ->orWhere(fn ($sub) => $sub->where('entity_type', 'StudentProjectSubmission')->whereIn('entity_id', $submissionIds))
+                    ->orWhere(fn ($sub) => $sub->where('entity_type', 'Certificate')->whereIn('entity_id', $certIds))
+                    ->orWhere(fn ($sub) => $sub->where('entity_type', 'CertificateRequest')->whereIn('entity_id', $certRequestIds))
+                    ->orWhere(fn ($sub) => $sub->where('entity_type', 'CertificateTemplate')->whereIn('entity_id', $templateIds));
+            });
+        }
+
+        $recentAuditLogs = $auditLogsQuery
             ->limit(10)
             ->get()
             ->map(function ($log) {
@@ -331,8 +578,9 @@ class AcademyApiController extends Controller
                 ];
             });
 
-        // 9. Courses list summary
-        $courses = $coursesQuery->withCount([
+        // 9. Courses list summary. Round-student counts are aggregated once
+        // instead of running two extra queries for every course.
+        $courseList = $coursesQuery->withCount([
             'rounds',
             'rounds as active_rounds_count' => fn ($q) => $q->where('status', 'active'),
             'rounds as draft_rounds_count' => fn ($q) => $q->where('status', 'draft'),
@@ -340,12 +588,18 @@ class AcademyApiController extends Controller
             'rounds as archived_rounds_count' => fn ($q) => $q->where('status', 'archived'),
             'sessions as sessions_count',
             'users as legacy_students_count' => fn ($q) => $q->where('course_user.status', 'active'),
-        ])->latest()->get()->map(function ($c) {
-            $roundIds = $c->rounds()->pluck('id');
-            $roundStudents = RoundEnrollment::whereIn('round_id', $roundIds)
-                ->where('status', 'active')
-                ->distinct('user_id')
-                ->count('user_id');
+        ])->latest()->get();
+
+        $roundStudentCounts = RoundEnrollment::query()
+            ->join('rounds', 'rounds.id', '=', 'round_enrollments.round_id')
+            ->whereIn('rounds.course_id', $courseList->pluck('id'))
+            ->where('round_enrollments.status', 'active')
+            ->selectRaw('rounds.course_id as course_id, COUNT(DISTINCT round_enrollments.user_id) as students')
+            ->groupBy('rounds.course_id')
+            ->pluck('students', 'course_id');
+
+        $courses = $courseList->map(function ($c) use ($roundStudentCounts) {
+            $roundStudents = (int) ($roundStudentCounts[$c->id] ?? 0);
 
             $imageUrl = null;
             if ($c->image_path) {
@@ -371,6 +625,93 @@ class AcademyApiController extends Controller
                 'total_students_count' => (int) $c->legacy_students_count + $roundStudents,
             ];
         });
+
+        // 10. System Health & Operational Monitoring
+        $dbStart = microtime(true);
+        $dbConnected = true;
+        $dbName = config('database.connections.mysql.database');
+        try {
+            DB::connection()->getPdo();
+        } catch (\Throwable) {
+            $dbConnected = false;
+        }
+        $dbLatencyMs = round((microtime(true) - $dbStart) * 1000, 1);
+
+        $storageWritable = is_writable(storage_path('app/public'));
+
+        $pendingJobs = DB::table('jobs')->count();
+        $failedJobs = DB::table('failed_jobs')->count();
+
+        // "Active" here means usable right now: enabled AND not expired.
+        // Counting only is_active previously included expired licences in the
+        // operational dashboard even though activation endpoints reject them.
+        $now = now();
+        $licenseStats = function (string $table) use ($now): array {
+            $row = DB::table($table)->selectRaw(
+                'COUNT(*) as total,
+                 SUM(CASE WHEN is_active = 1 AND (expires_at IS NULL OR expires_at >= ?) THEN 1 ELSE 0 END) as valid,
+                 SUM(CASE WHEN is_active = 1 AND expires_at IS NOT NULL AND expires_at < ? THEN 1 ELSE 0 END) as expired',
+                [$now, $now]
+            )->first();
+
+            return [
+                'valid' => (int) ($row->valid ?? 0),
+                'expired' => (int) ($row->expired ?? 0),
+                'total' => (int) ($row->total ?? 0),
+            ];
+        };
+
+        $autocadStats = $licenseStats('autocad_licenses');
+        $sketchupStats = $licenseStats('sketchup_licenses');
+        $maxtreeStats = $licenseStats('maxtree_licenses');
+
+        $activeCadLicenses = [
+            'autocad' => $autocadStats['valid'],
+            'sketchup' => $sketchupStats['valid'],
+            'maxtree' => $maxtreeStats['valid'],
+        ];
+        $expiredCadLicenses = [
+            'autocad' => $autocadStats['expired'],
+            'sketchup' => $sketchupStats['expired'],
+            'maxtree' => $maxtreeStats['expired'],
+        ];
+        $totalCadLicenses = [
+            'autocad' => $autocadStats['total'],
+            'sketchup' => $sketchupStats['total'],
+            'maxtree' => $maxtreeStats['total'],
+        ];
+
+        $cadStatus = array_sum($activeCadLicenses) === 0
+            ? 'down'
+            : (in_array(0, $activeCadLicenses, true) ? 'degraded' : 'operational');
+
+        $systemHealth = [
+            'database' => [
+                'status' => $dbConnected ? 'healthy' : 'down',
+                'name' => $dbName,
+                'latency_ms' => $dbLatencyMs,
+            ],
+            'storage' => [
+                'status' => $storageWritable ? 'healthy' : 'read_only',
+                'disk' => 'public',
+            ],
+            'queue_worker' => [
+                'status' => $failedJobs > 0 ? 'warning' : 'healthy',
+                'pending_jobs' => $pendingJobs,
+                'failed_jobs' => $failedJobs,
+            ],
+            'cad_licensing' => [
+                'status' => $cadStatus,
+                'active_licenses' => $activeCadLicenses,
+                'expired_licenses' => $expiredCadLicenses,
+                'total_licenses' => $totalCadLicenses,
+            ],
+            'runtime' => [
+                'php_version' => PHP_VERSION,
+                'laravel_version' => app()->version(),
+                'memory_usage_mb' => round(memory_get_usage(true) / 1024 / 1024, 1),
+            ],
+        ];
 
         return response()->json([
             'is_supervisor' => (bool) $isSupervisor,
@@ -409,6 +750,7 @@ class AcademyApiController extends Controller
             'warnings' => $warnings,
             'recent_audit_logs' => $recentAuditLogs,
             'courses' => $courses,
+            'system_health' => $systemHealth,
         ]);
     }
 
@@ -424,45 +766,74 @@ class AcademyApiController extends Controller
             ], 403);
         }
 
-        $logs = AuditLog::with('admin:id,uuid,name,email')
-            ->latest('created_at')
-            ->limit(50)
-            ->get()
-            ->map(function ($log) {
-                return [
-                    'uuid' => $log->uuid,
-                    'action' => $log->action,
-                    'entity_type' => $log->entity_type,
-                    'entity_id' => $log->entity_id,
-                    'old_values' => $log->old_values,
-                    'new_values' => $log->new_values,
-                    'ip_address' => $log->ip_address,
-                    'admin' => $log->admin ? [
-                        'uuid' => $log->admin->uuid,
-                        'name' => $log->admin->name,
-                        'email' => $log->admin->email,
-                    ] : null,
-                    'created_at' => $log->created_at?->toIso8601String(),
-                    'created_at_human' => $log->created_at?->diffForHumans(),
-                ];
+        $query = AuditLog::with('admin:id,uuid,name,email')->latest('created_at');
+
+        if ($request->filled('action')) {
+            $query->where('action', $request->input('action'));
+        }
+
+        if ($request->filled('search')) {
+            $search = trim($request->input('search'));
+            $query->where(function ($q) use ($search) {
+                $q->where('action', 'like', "%{$search}%")
+                    ->orWhere('entity_type', 'like', "%{$search}%")
+                    ->orWhere('ip_address', 'like', "%{$search}%")
+                    ->orWhereHas('admin', function ($aq) use ($search) {
+                        $aq->where('name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%");
+                    });
             });
+        }
+
+        $perPage = (int) $request->input('per_page', 10);
+        $paginator = $query->paginate($perPage);
+
+        $logs = collect($paginator->items())->map(function ($log) {
+            return [
+                'uuid' => $log->uuid,
+                'action' => $log->action,
+                'entity_type' => $log->entity_type,
+                'entity_id' => $log->entity_id,
+                'old_values' => $log->old_values,
+                'new_values' => $log->new_values,
+                'ip_address' => $log->ip_address,
+                'admin' => $log->admin ? [
+                    'uuid' => $log->admin->uuid,
+                    'name' => $log->admin->name,
+                    'email' => $log->admin->email,
+                ] : null,
+                'created_at' => $log->created_at?->toIso8601String(),
+                'created_at_human' => $log->created_at?->diffForHumans(),
+            ];
+        });
 
         return response()->json([
             'logs' => $logs,
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
+            'actions' => AuditLog::distinct()->pluck('action')->filter()->values(),
         ]);
     }
 
     /**
      * Course details with assigned admins and candidate admins for selection.
      */
-    public function courseDetails(Course $course): JsonResponse
+    public function courseDetails(Request $request, Course $course): JsonResponse
     {
+        Gate::authorize('view', $course);
+
         $course->load('assignedAdmins');
-        $candidateAdmins = User::where('is_admin', true)->get()->map(fn ($u) => [
-            'uuid' => $u->uuid,
-            'name' => $u->name,
-            'email' => $u->email,
-        ]);
+        $candidateAdmins = $request->user()->isSupervisor()
+            ? User::where('is_admin', true)->get()->map(fn ($u) => [
+                'uuid' => $u->uuid,
+                'name' => $u->name,
+                'email' => $u->email,
+            ])
+            : [];
 
         return response()->json([
             'course' => [
@@ -480,18 +851,57 @@ class AcademyApiController extends Controller
     }
 
     /**
-     * List all student accounts for manual round enrollment.
+     * List student accounts scoped to round/course context with search and pagination.
      */
-    public function studentsList(): JsonResponse
+    public function studentsList(Request $request): JsonResponse
     {
-        $students = User::where('is_admin', false)->get()->map(fn ($u) => [
-            'uuid' => $u->uuid,
-            'name' => $u->name,
-            'email' => $u->email,
+        $user = $request->user();
+        $validated = $request->validate([
+            'round_uuid' => 'nullable|uuid',
+            'course_uuid' => 'nullable|uuid',
+            'search' => 'nullable|string|max:100',
+            'per_page' => 'nullable|integer|min:1|max:100',
         ]);
 
+        if (! empty($validated['round_uuid'])) {
+            $round = Round::where('uuid', $validated['round_uuid'])->firstOrFail();
+            Gate::authorize('viewAny', [RoundEnrollment::class, $round]);
+        } elseif (! empty($validated['course_uuid'])) {
+            $course = Course::where('uuid', $validated['course_uuid'])->firstOrFail();
+            Gate::authorize('view', $course);
+        } elseif (! $user->isSupervisor()) {
+            return response()->json([
+                'message' => 'يجب تحديد الكورس أو الدفعة لعرض قائمة الطلاب ضمن نطاق صلاحياتك.',
+            ], 403);
+        }
+
+        $query = User::where('is_admin', false)
+            ->select(['uuid', 'name', 'email'])
+            ->orderBy('name');
+
+        if (! empty($validated['search'])) {
+            $search = trim($validated['search']);
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
+            });
+        }
+
+        $perPage = (int) ($validated['per_page'] ?? 25);
+        $paginator = $query->paginate($perPage);
+
         return response()->json([
-            'students' => $students,
+            'students' => collect($paginator->items())->map(fn ($u) => [
+                'uuid' => $u->uuid,
+                'name' => $u->name,
+                'email' => $u->email,
+            ])->values(),
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
         ]);
     }
 
@@ -500,13 +910,16 @@ class AcademyApiController extends Controller
      */
     public function publicGallery(Request $request): JsonResponse
     {
+        $page = max(1, (int) $request->query('page', 1));
+        $perPage = min(50, max(1, (int) $request->query('per_page', 10)));
+        $courseFilter = trim((string) $request->query('course', ''));
+
         $projects = StudentProjectSubmission::where('is_published_to_works', true)
             ->with([
                 'revisions.files',
                 'round.course',
                 'user',
             ])
-            ->latest('published_at')
             ->get()
             ->map(function ($sub) {
                 // Find latest revision that has approved public files, or fallback to latest
@@ -588,10 +1001,100 @@ class AcademyApiController extends Controller
             ->filter()
             ->values();
 
-        $allProjects = $projects->concat($legacyProjects)->values();
+        $merged = $projects->concat($legacyProjects)->values();
+        $allCourseTitles = $merged->pluck('course_title')->filter()->unique()->values();
+
+        $filtered = $courseFilter !== ''
+            ? $merged->where('course_title', $courseFilter)->values()
+            : $merged;
+
+        // Newest first. Round number is a tie-breaker so a later round is not
+        // placed below an earlier round when two records share a timestamp.
+        $sorted = $filtered->sort(function ($a, $b) {
+            $aDate = $a['published_at'] ?? '';
+            $bDate = $b['published_at'] ?? '';
+            if ($aDate !== $bDate) {
+                return strcmp($bDate, $aDate);
+            }
+
+            return ((int) ($b['round_number'] ?? 0)) <=> ((int) ($a['round_number'] ?? 0));
+        })->values();
+
+        $total = $sorted->count();
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $page = min($page, $lastPage);
+        $items = $sorted->slice(($page - 1) * $perPage, $perPage)->values();
 
         return response()->json([
-            'data' => $allProjects,
+            'data' => $items,
+            'meta' => [
+                'current_page' => $page,
+                'last_page' => $lastPage,
+                'per_page' => $perPage,
+                'total' => $total,
+                'total_all' => $merged->count(),
+                'from' => $total > 0 ? (($page - 1) * $perPage) + 1 : null,
+                'to' => $total > 0 ? min($page * $perPage, $total) : null,
+            ],
+            'filters' => [
+                'courses' => $allCourseTitles,
+            ],
+        ]);
+    }
+
+    /**
+     * Public course catalog listing.
+     */
+    public function publicCourses(Request $request): JsonResponse
+    {
+        $search = trim((string) $request->query('search', ''));
+        $user = auth('sanctum')->user() ?? $request->user();
+
+        $query = Course::query()
+            ->where('is_published', true)
+            ->withCount([
+                'sessions',
+                'rounds',
+                'activeRounds',
+            ]);
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', "%{$search}%")
+                  ->orWhere('description', 'like', "%{$search}%");
+            });
+        }
+
+        $courses = $query->orderBy('created_at', 'desc')->get();
+
+        $enrolledCourseIds = [];
+        if ($user) {
+            $legacyCourseIds = $user->courses()->pluck('courses.id')->toArray();
+            $roundCourseIds = RoundEnrollment::where('user_id', $user->id)
+                ->join('rounds', 'round_enrollments.round_id', '=', 'rounds.id')
+                ->pluck('rounds.course_id')
+                ->toArray();
+            $enrolledCourseIds = array_unique(array_merge($legacyCourseIds, $roundCourseIds));
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $courses->map(function ($course) use ($user, $enrolledCourseIds) {
+                $isEnrolled = $user ? ((bool) $user->is_admin || in_array($course->id, $enrolledCourseIds)) : false;
+
+                return [
+                    'uuid' => $course->uuid,
+                    'title' => $course->title,
+                    'description' => $course->description,
+                    'price' => (float) $course->price,
+                    'image_url' => $course->image_path ? '/storage/' . ltrim($course->image_path, '/') : null,
+                    'sessions_count' => (int) $course->sessions_count,
+                    'rounds_count' => (int) $course->rounds_count,
+                    'active_rounds_count' => (int) $course->active_rounds_count,
+                    'is_enrolled' => $isEnrolled,
+                    'created_at' => $course->created_at?->toISOString(),
+                ];
+            }),
         ]);
     }
 
@@ -602,6 +1105,7 @@ class AcademyApiController extends Controller
     {
         $courseModel = Course::where('uuid', $course)
             ->orWhere('id', is_numeric($course) ? (int) $course : 0)
+            ->with(['instructors:id,uuid,slug,name', 'topics'])
             ->first();
 
         if (! $courseModel) {
@@ -611,11 +1115,25 @@ class AcademyApiController extends Controller
             ], 404);
         }
 
+        $user = auth('sanctum')->user() ?? $request->user();
+        if (! $courseModel->is_published) {
+            $canViewDraft = $user && (
+                $user->is_admin
+                || $user->courses()->where('courses.id', $courseModel->id)->exists()
+            );
+
+            if (! $canViewDraft) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'الدورة التدريبية غير موجودة.',
+                ], 404);
+            }
+        }
+
         $sessions = Session::where('course_id', $courseModel->id)
             ->orderBy('order_number')
             ->get();
 
-        $user = $request->user();
         $isEnrolled = false;
         $completedSessionIds = [];
 
@@ -628,6 +1146,16 @@ class AcademyApiController extends Controller
                 ->toArray();
         }
 
+        $relatedCourses = $courseModel->training_program
+            ? Course::query()
+                ->where('id', '!=', $courseModel->id)
+                ->where('is_published', true)
+                ->where('training_program', $courseModel->training_program)
+                ->orderBy('id')
+                ->limit(3)
+                ->get()
+            : collect();
+
         return response()->json([
             'success' => true,
             'course' => [
@@ -636,6 +1164,28 @@ class AcademyApiController extends Controller
                 'description' => $courseModel->description,
                 'price' => (float) $courseModel->price,
                 'image_url' => $courseModel->image_path ? '/storage/' . ltrim($courseModel->image_path, '/') : null,
+                'training_program' => $courseModel->training_program,
+                'delivery_mode' => $courseModel->delivery_mode,
+                'has_digital_content' => (bool) ($courseModel->has_digital_content ?? false),
+                'instructors' => $courseModel->instructors->map(fn ($instructor) => [
+                    'uuid' => $instructor->uuid,
+                    'slug' => $instructor->slug,
+                    'name' => $instructor->name,
+                    'title' => $instructor->title,
+                ])->values(),
+                'topics' => $courseModel->topics->map(fn ($topic) => [
+                    'id' => $topic->id,
+                    'title' => $topic->title,
+                    'description' => $topic->description,
+                    'display_order' => $topic->display_order,
+                ])->values(),
+                'related_courses' => $relatedCourses->map(fn ($course) => [
+                    'uuid' => $course->uuid,
+                    'title' => $course->title,
+                    'price' => (float) $course->price,
+                    'image_url' => $course->image_path ? '/storage/' . ltrim($course->image_path, '/') : null,
+                    'delivery_mode' => $course->delivery_mode,
+                ])->values(),
                 'is_enrolled' => $isEnrolled,
                 'sessions_count' => $sessions->count(),
                 'sessions' => $sessions->map(function ($s) use ($isEnrolled, $completedSessionIds) {

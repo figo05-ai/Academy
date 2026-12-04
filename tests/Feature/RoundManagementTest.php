@@ -27,6 +27,7 @@ class RoundManagementTest extends TestCase
         // Global Supervisor (is_admin = true, no adminCourseAssignments)
         $this->supervisor = User::factory()->create([
             'is_admin' => true,
+            'is_supervisor' => true,
             'is_active' => true,
         ]);
 

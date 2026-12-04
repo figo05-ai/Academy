@@ -119,12 +119,12 @@ class AcademyFrontendTest extends TestCase
     public function test_admin_course_rounds_deep_link_preserves_course_uuid(): void
     {
         // 1. When accessed using valid Course UUID
-        $responseUuid = $this->get(route('admin.academy.courses.rounds', $this->course->uuid));
+        $responseUuid = $this->actingAs($this->supervisor)->get(route('admin.academy.courses.rounds', $this->course->uuid));
         $responseUuid->assertStatus(302);
         $responseUuid->assertRedirect($this->frontendUrl . '/admin/academy/courses/' . $this->course->uuid . '/rounds');
 
         // 2. When accessed using internal numeric ID, resolves UUID and NEVER exposes numeric ID
-        $responseNumeric = $this->get(route('admin.academy.courses.rounds', (string) $this->course->id));
+        $responseNumeric = $this->actingAs($this->supervisor)->get(route('admin.academy.courses.rounds', (string) $this->course->id));
         $responseNumeric->assertStatus(302);
         $responseNumeric->assertRedirect($this->frontendUrl . '/admin/academy/courses/' . $this->course->uuid . '/rounds');
         $this->assertStringNotContainsString('/admin/academy/courses/' . $this->course->id . '/', $responseNumeric->headers->get('Location'));
@@ -133,12 +133,12 @@ class AcademyFrontendTest extends TestCase
     public function test_admin_create_round_deep_link_preserves_course_uuid(): void
     {
         // 1. UUID deep link
-        $responseUuid = $this->get(route('admin.academy.rounds.create', $this->course->uuid));
+        $responseUuid = $this->actingAs($this->supervisor)->get(route('admin.academy.rounds.create', $this->course->uuid));
         $responseUuid->assertStatus(302);
         $responseUuid->assertRedirect($this->frontendUrl . '/admin/academy/courses/' . $this->course->uuid . '/rounds/create');
 
         // 2. Numeric ID deep link
-        $responseNumeric = $this->get(route('admin.academy.rounds.create', (string) $this->course->id));
+        $responseNumeric = $this->actingAs($this->supervisor)->get(route('admin.academy.rounds.create', (string) $this->course->id));
         $responseNumeric->assertStatus(302);
         $responseNumeric->assertRedirect($this->frontendUrl . '/admin/academy/courses/' . $this->course->uuid . '/rounds/create');
         $this->assertStringNotContainsString('/courses/' . $this->course->id . '/', $responseNumeric->headers->get('Location'));
@@ -146,7 +146,7 @@ class AcademyFrontendTest extends TestCase
 
     public function test_admin_course_certificate_templates_deep_link_preserves_course_uuid(): void
     {
-        $response = $this->get(route('admin.academy.courses.templates', $this->course->uuid));
+        $response = $this->actingAs($this->supervisor)->get(route('admin.academy.courses.templates', $this->course->uuid));
 
         $response->assertStatus(302);
         $response->assertRedirect($this->frontendUrl . '/admin/academy/courses/' . $this->course->uuid . '/certificate-templates');
@@ -155,7 +155,7 @@ class AcademyFrontendTest extends TestCase
     public function test_nonexistent_course_safely_redirects_to_academy_index(): void
     {
         $fakeUuid = (string) Str::uuid();
-        $response = $this->get(route('admin.academy.courses.rounds', $fakeUuid));
+        $response = $this->actingAs($this->supervisor)->get(route('admin.academy.courses.rounds', $fakeUuid));
 
         $response->assertStatus(302);
         $response->assertRedirect($this->frontendUrl . '/admin/academy');
@@ -170,12 +170,12 @@ class AcademyFrontendTest extends TestCase
     public function test_admin_round_hub_deep_link_preserves_round_uuid(): void
     {
         // 1. Access by UUID
-        $responseUuid = $this->get(route('admin.academy.rounds.show', $this->round->uuid));
+        $responseUuid = $this->actingAs($this->supervisor)->get(route('admin.academy.rounds.show', $this->round->uuid));
         $responseUuid->assertStatus(302);
         $responseUuid->assertRedirect($this->frontendUrl . '/admin/academy/rounds/' . $this->round->uuid);
 
         // 2. Access by numeric ID
-        $responseNumeric = $this->get(route('admin.academy.rounds.show', (string) $this->round->id));
+        $responseNumeric = $this->actingAs($this->supervisor)->get(route('admin.academy.rounds.show', (string) $this->round->id));
         $responseNumeric->assertStatus(302);
         $this->assertNotEquals($this->frontendUrl . '/admin/academy/rounds/' . $this->round->id, $responseNumeric->headers->get('Location'));
         $this->assertMatchesRegularExpression('/\/admin\/academy\/rounds\/[0-9a-fA-F-]{36}$/', $responseNumeric->headers->get('Location'));
@@ -184,19 +184,19 @@ class AcademyFrontendTest extends TestCase
     public function test_admin_round_edit_deep_link_preserves_round_uuid(): void
     {
         // 1. Access by UUID
-        $responseUuid = $this->get(route('admin.academy.rounds.edit', $this->round->uuid));
+        $responseUuid = $this->actingAs($this->supervisor)->get(route('admin.academy.rounds.edit', $this->round->uuid));
         $responseUuid->assertStatus(302);
         $responseUuid->assertRedirect($this->frontendUrl . '/admin/academy/rounds/' . $this->round->uuid . '/edit');
 
         // 2. Access by numeric ID
-        $responseNumeric = $this->get(route('admin.academy.rounds.edit', (string) $this->round->id));
+        $responseNumeric = $this->actingAs($this->supervisor)->get(route('admin.academy.rounds.edit', (string) $this->round->id));
         $responseNumeric->assertStatus(302);
         $responseNumeric->assertRedirect($this->frontendUrl . '/admin/academy/rounds/' . $this->round->uuid . '/edit');
     }
 
     public function test_admin_round_projects_deep_link_preserves_round_uuid(): void
     {
-        $response = $this->get(route('admin.academy.rounds.projects', $this->round->uuid));
+        $response = $this->actingAs($this->supervisor)->get(route('admin.academy.rounds.projects', $this->round->uuid));
 
         $response->assertStatus(302);
         $response->assertRedirect($this->frontendUrl . '/admin/academy/rounds/' . $this->round->uuid . '/projects');
@@ -212,7 +212,7 @@ class AcademyFrontendTest extends TestCase
         ]);
 
         // 1. By UUIDs
-        $responseUuid = $this->get(route('admin.academy.rounds.projects.show', [
+        $responseUuid = $this->actingAs($this->supervisor)->get(route('admin.academy.rounds.projects.show', [
             'round' => $this->round->uuid,
             'project' => $submission->uuid,
         ]));
@@ -220,7 +220,7 @@ class AcademyFrontendTest extends TestCase
         $responseUuid->assertRedirect($this->frontendUrl . '/admin/academy/rounds/' . $this->round->uuid . '/projects/' . $submission->uuid);
 
         // 2. By numeric IDs
-        $responseNumeric = $this->get(route('admin.academy.rounds.projects.show', [
+        $responseNumeric = $this->actingAs($this->supervisor)->get(route('admin.academy.rounds.projects.show', [
             'round' => (string) $this->round->id,
             'project' => (string) $submission->id,
         ]));
@@ -231,7 +231,7 @@ class AcademyFrontendTest extends TestCase
     public function test_nonexistent_round_safely_redirects_to_academy_index(): void
     {
         $fakeUuid = (string) Str::uuid();
-        $response = $this->get(route('admin.academy.rounds.show', $fakeUuid));
+        $response = $this->actingAs($this->supervisor)->get(route('admin.academy.rounds.show', $fakeUuid));
 
         $response->assertStatus(302);
         $response->assertRedirect($this->frontendUrl . '/admin/academy');
@@ -254,7 +254,10 @@ class AcademyFrontendTest extends TestCase
         $responseNumeric = $this->actingAs($this->student)->get(route('user.course_details', (string) $this->course->id));
         $responseNumeric->assertStatus(302);
         $responseNumeric->assertRedirect($this->frontendUrl . '/single-course?id=' . $this->course->uuid);
-        $this->assertStringNotContainsString('id=' . $this->course->id, $responseNumeric->headers->get('Location'));
+        $redirectQuery = [];
+        parse_str((string) parse_url($responseNumeric->headers->get('Location'), PHP_URL_QUERY), $redirectQuery);
+        $this->assertNotSame((string) $this->course->id, (string) ($redirectQuery['id'] ?? ''));
+        $this->assertSame($this->course->uuid, (string) ($redirectQuery['id'] ?? ''));
 
         // 3. Nonexistent course
         $responseInvalid = $this->actingAs($this->student)->get(route('user.course_details', 'invalid-course-uuid'));
@@ -349,15 +352,15 @@ class AcademyFrontendTest extends TestCase
 
     public function test_admin_root_and_overview_redirects(): void
     {
-        $responseAdmin = $this->get(route('admin.index'));
+        $responseAdmin = $this->actingAs($this->supervisor)->get(route('admin.index'));
         $responseAdmin->assertStatus(302);
         $responseAdmin->assertRedirect($this->frontendUrl . '/admin/academy');
 
-        $responseOverview = $this->get(route('admin.academy.index'));
+        $responseOverview = $this->actingAs($this->supervisor)->get(route('admin.academy.index'));
         $responseOverview->assertStatus(302);
         $responseOverview->assertRedirect($this->frontendUrl . '/admin/academy');
 
-        $responseCerts = $this->get(route('admin.academy.certificates'));
+        $responseCerts = $this->actingAs($this->supervisor)->get(route('admin.academy.certificates'));
         $responseCerts->assertStatus(302);
         $responseCerts->assertRedirect($this->frontendUrl . '/admin/academy/certificates');
     }

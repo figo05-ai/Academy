@@ -38,6 +38,9 @@ export const metadata: Metadata = {
 };
 
 import { AuthProvider } from "@/lib/auth-context";
+import { NotificationsProvider } from "@/lib/notifications-context";
+import { ToolsNavProvider } from "@/lib/tools-nav-context";
+import { FeedbackProvider } from "@/components/ui/FeedbackProvider";
 
 export default function RootLayout({
   children,
@@ -54,7 +57,13 @@ export default function RootLayout({
         <link rel="stylesheet" href="/css/responsive.css" />
       </head>
       <body className={cairo.className}>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <ToolsNavProvider>
+            <NotificationsProvider>
+              <FeedbackProvider>{children}</FeedbackProvider>
+            </NotificationsProvider>
+          </ToolsNavProvider>
+        </AuthProvider>
       </body>
     </html>
   );

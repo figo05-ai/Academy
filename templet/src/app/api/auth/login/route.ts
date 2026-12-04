@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { normalizeApiError, normalizeNetworkError } from "@/lib/messages";
 
 const LARAVEL_API_URL = process.env.BACKEND_INTERNAL_URL
   ? `${process.env.BACKEND_INTERNAL_URL.replace(/\/+$/, "")}/api`
@@ -53,11 +54,12 @@ export async function POST(request: NextRequest) {
     const data = await res.json();
 
     if (!res.ok) {
+      const normalized = normalizeApiError(data, res.status);
       return NextResponse.json(
         {
           ok: false,
-          message: data?.message || "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
-          errors: data?.errors,
+          message: normalized.message,
+          errors: normalized.fieldErrors,
         },
         { status: res.status }
       );
@@ -66,12 +68,14 @@ export async function POST(request: NextRequest) {
     // Set secure HTTP-only cookie with the token
     const cookieStore = await cookies();
     const isSecure = process.env.NODE_ENV === "production" || request.nextUrl.protocol === "https:";
+    const sessionLifetimeSeconds = (Number(process.env.SESSION_LIFETIME_MINUTES) || 120) * 60;
     cookieStore.set("academy_session", data.token, {
       httpOnly: true,
       secure: isSecure,
       sameSite: "lax",
       path: "/",
-      maxAge: 60 * 60 * 24 * 30, // 30 days
+      // Match the Laravel-issued browser token lifetime; never outlive the token.
+      maxAge: sessionLifetimeSeconds,
     });
 
     return NextResponse.json({
@@ -79,9 +83,10 @@ export async function POST(request: NextRequest) {
       user: data.user,
       message: "تم تسجيل الدخول بنجاح.",
     });
-  } catch (error: any) {
+  } catch {
+    const normalized = normalizeNetworkError();
     return NextResponse.json(
-      { ok: false, message: error?.message || "حدث خطأ أثناء تسجيل الدخول." },
+      { ok: false, message: normalized.message },
       { status: 500 }
     );
   }

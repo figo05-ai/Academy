@@ -15,10 +15,11 @@ class SketchupAuthController extends Controller {
         $data = $request->validate(['challenge'=>['required','regex:/\A[a-f0-9]{64}\z/'], 'remember'=>['required','boolean']]);
         $device = bin2hex(random_bytes(32));
         $code = strtoupper(bin2hex(random_bytes(5)));
+        $now = \Illuminate\Support\Carbon::now('UTC');
         DB::table('sketchup_device_requests')->insert([
             'device_hash'=>hash('sha256',$device), 'code_hash'=>hash('sha256',$code),
             'challenge'=>$data['challenge'], 'remember'=>$data['remember'],
-            'expires_at'=>now()->addMinutes(config('sketchup.device_minutes')), 'created_at'=>now(), 'updated_at'=>now(),
+            'expires_at'=>$now->copy()->addMinutes((int) config('sketchup.device_minutes')), 'created_at'=>$now, 'updated_at'=>$now,
         ]);
         // The browser receives only a pairing code, never a device secret or bearer token.
         return $this->reply(['device_code'=>$device, 'user_code'=>$code, 'interval'=>5,
@@ -38,17 +39,26 @@ class SketchupAuthController extends Controller {
             $user=User::find($row->user_id);
             if (!$user || !$user->is_active) return $this->reply(['error_code'=>'ACCOUNT_DISABLED'],403);
             $expiry=$row->remember ? now()->addDays(config('sketchup.remember_days')) : now()->addMinutes(config('session.lifetime'));
-            $token=$user->createToken('sketchup-plugin-token',['sketchup:access'],$expiry);
-            return $this->reply(['token'=>$token->plainTextToken,'expires_at'=>$expiry->toIso8601String()]);
+            $tokenName = 'sketchup-plugin-token:' . $row->device_hash;
+            $token=$user->createToken($tokenName,['sketchup:access'],$expiry);
+            return $this->reply(['token'=>$token->plainTextToken,'expires_at'=>$expiry->toIso8601String(),'device_bound'=>true]);
         });
     }
     public function status(Request $request, SketchupLicenseService $licenses) {
-        abort_unless($request->isSecure(),400);
+        abort_unless($request->isSecure(), 400);
         $user=$request->user();
         if ($error=$licenses->error($user)) return $this->reply(['authorized'=>false,'error_code'=>$error],403);
+        $token=$user->currentAccessToken();
+        $reqDevice = $request->header('X-Device-Code') ?? $request->input('device_code');
+        if ($reqDevice && $token && str_starts_with($token->name, 'sketchup-plugin-token:')) {
+            $deviceHash = hash('sha256', strtolower($reqDevice));
+            $boundDevice = substr($token->name, strlen('sketchup-plugin-token:'));
+            if ($boundDevice && ! hash_equals($boundDevice, $deviceHash)) {
+                return $this->reply(['authorized' => false, 'error_code' => 'DEVICE_MISMATCH'], 403);
+            }
+        }
         /** @var \App\Models\SketchupLicense|null $license */
         $license=$user->sketchupLicense()->first();
-        $token=$user->currentAccessToken();
         $deadline=now()->addSeconds(config('sketchup.lease_seconds'));
         foreach ([$license?->expires_at,$token->expires_at,config('sanctum.expiration') ? $token->created_at->addMinutes(config('sanctum.expiration')) : null] as $expiry) {
             if ($expiry && $expiry->lessThan($deadline)) $deadline=$expiry;
@@ -58,7 +68,7 @@ class SketchupAuthController extends Controller {
             'user'=>['name'=>$user->name],'expires_at'=>$license?->expires_at?->toIso8601String()]);
     }
     public function logout(Request $request) {
-        abort_unless($request->isSecure(),400);
+        abort_unless($request->isSecure(), 400);
         $request->user()->currentAccessToken()->delete();
         return $this->reply(['revoked'=>true]);
     }

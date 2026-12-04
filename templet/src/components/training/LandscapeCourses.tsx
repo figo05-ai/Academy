@@ -5,40 +5,13 @@ import Link from "next/link";
 import { trainingPageData } from "@/data/training";
 import { recordInstructorReferrer } from "@/components/instructors/navigation";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
+import DynamicProgramCourses from "./DynamicProgramCourses";
 
 export default function LandscapeCourses() {
   const { landscapeCourses } = trainingPageData;
   const { ref: headerRef, isRevealed: headerRevealed } = useScrollReveal<HTMLDivElement>({
     sectionId: landscapeCourses.id,
   });
-  const { ref: row1Ref, isRevealed: row1Revealed } = useScrollReveal<HTMLDivElement>({
-    sectionId: landscapeCourses.id,
-  });
-  const { ref: row2Ref, isRevealed: row2Revealed } = useScrollReveal<HTMLDivElement>({
-    sectionId: landscapeCourses.id,
-  });
-  const { ref: row3Ref, isRevealed: row3Revealed } = useScrollReveal<HTMLDivElement>({
-    sectionId: landscapeCourses.id,
-  });
-
-  const getRowState = (idx: number) => {
-    if (idx < 3) return row1Revealed;
-    if (idx < 6) return row2Revealed;
-    return row3Revealed;
-  };
-
-  const isLogoCard = (id: string) =>
-    [
-      "manual-design",
-      "autocad-2d",
-      "realtime-landscaping",
-      "sketchup",
-      "lumion",
-      "3ds-max",
-      "corona-renderer",
-      "d5-render",
-    ].includes(id);
-
   return (
     <section id={landscapeCourses.id} className="training-section-block bg-light-surface" dir="rtl">
       <div className="container">
@@ -146,7 +119,7 @@ export default function LandscapeCourses() {
                   <i className="fas fa-users-viewfinder me-2 text-emerald" aria-hidden="true"></i>
                 </span>
                 <span className="badge-emerald-pill d-inline-flex align-items-center">
-                  <span>8 برامج متخصصة (2D & 3D)</span>
+                  <span>8 برامج متخصصة (2D &amp; 3D)</span>
                   <i className="fas fa-cubes me-2 text-emerald" aria-hidden="true"></i>
                 </span>
               </div>
@@ -176,7 +149,7 @@ export default function LandscapeCourses() {
           </div>
         </div>
 
-        {/* Notice Heading before Course Cards */}
+        {/* Courses now come from the academy catalogue managed in the admin panel */}
         <div className="tod-curriculum-notice mb-4 text-center">
           <span className="badge-curriculum-pill d-inline-flex align-items-center mb-2">
             <span>{landscapeCourses.curriculumNotice}</span>
@@ -184,316 +157,7 @@ export default function LandscapeCourses() {
           </span>
         </div>
 
-        {/* Row 1 (Courses 1-3) */}
-        <div ref={row1Ref} className="row g-4 justify-content-center mb-4">
-          {landscapeCourses.courses.slice(0, 3).map((course, idx) => {
-            const isRevealed = getRowState(idx);
-            return (
-              <div key={course.id} className="col-lg-4 col-md-6 d-flex">
-                <article
-                  className={`landscape-course-card w-100 d-flex flex-column motion-reveal-up motion-card-hover ${
-                    isRevealed ? "is_revealed" : ""
-                  }`}
-                  style={{
-                    transitionDelay: isRevealed ? `${idx * 70}ms` : "0ms",
-                  }}
-                >
-                  {/* Course Image Wrapper */}
-                  <div className="landscape-course-image-wrap position-relative">
-                    <Image
-                      src={course.image}
-                      alt={course.title}
-                      width={640}
-                      height={360}
-                      className={`landscape-course-img ${
-                        isLogoCard(course.id) ? "landscape-course-img--contain" : ""
-                      }`}
-                      priority={idx < 3}
-                    />
-                    <div className="course-mode-badge-wrap position-absolute top-0 end-0 m-3">
-                      {course.isLiveOnly ? (
-                        <span className="badge-live-only d-inline-flex align-items-center">
-                          <span>مباشر تفاعلي فقط (Live Only)</span>
-                          <span className="live-dot me-2" aria-hidden="true"></span>
-                        </span>
-                      ) : (
-                        <span className="badge-live-recorded d-inline-flex align-items-center">
-                          <span>مباشر ومسجل</span>
-                          <i className="fas fa-video me-2" aria-hidden="true"></i>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Card Body */}
-                  <div className="landscape-course-body p-4 d-flex flex-column flex-grow-1">
-                    <div className="course-instructors-row d-flex align-items-center mb-2">
-                      <span className="course-instructor-label text-muted small">المحاضر</span>
-                      <i className="fas fa-user-tie text-emerald mx-2" aria-hidden="true"></i>
-                      <span className="course-instructor-colon text-muted small me-2">:</span>
-                      <span className="course-instructors-text">
-                        {course.instructors.map((inst, i) => {
-                          const slug = inst.includes("جورج")
-                            ? "george-alexander"
-                            : "miada-ibrahim";
-                          return (
-                            <span key={i}>
-                              {i > 0 && " & "}
-                              <Link
-                                href={`/instructors/${slug}`}
-                                className="course-instructor-name-link"
-                                onClick={recordInstructorReferrer}
-                              >
-                                {inst}
-                              </Link>
-                            </span>
-                          );
-                        })}
-                      </span>
-                    </div>
-
-                    <h3 className="course-title h5 mb-1">{course.title}</h3>
-                    <span className="course-en-title text-muted small mb-3 d-block" dir="ltr">
-                      {course.titleEn}
-                    </span>
-
-                    <p className="course-desc text-muted mb-3 flex-grow-1">
-                      {course.description}
-                    </p>
-
-                    {/* Topics List */}
-                    <div className="course-topics-box p-3 mb-3 rounded">
-                      <span className="topics-heading d-inline-flex align-items-center mb-2 font-weight-bold">
-                        <span>أبرز محاور الكورس</span>
-                        <i className="fas fa-check-circle text-success mx-2" aria-hidden="true"></i>
-                        <span>:</span>
-                      </span>
-                      <ul className="topics-list list-unstyled mb-0">
-                        {course.topics.map((topic, i) => (
-                          <li key={i} className="topic-item mb-1 d-flex align-items-baseline">
-                            <span className="topic-bullet me-2">•</span>
-                            <span>{topic}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    {/* WhatsApp Inquiry CTA */}
-                    <div className="course-cta-wrap mt-auto pt-2">
-                      <a
-                        href={`https://wa.me/201021481109?text=${encodeURIComponent(
-                          `مرحباً المكتب الفني لأعمال اللاندسكيب، أود الاستفسار عن تفاصيل ومواعيد كورس: ${course.title} (${course.titleEn})`
-                        )}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="course-inquire-btn"
-                      >
-                        <span>استفسر أو احجز مقعدك</span>
-                        <i className="fab fa-whatsapp me-2" aria-hidden="true"></i>
-                      </a>
-                    </div>
-                  </div>
-                </article>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Row 2 (Courses 4-6) */}
-        <div ref={row2Ref} className="row g-4 justify-content-center mb-4">
-          {landscapeCourses.courses.slice(3, 6).map((course, idx) => {
-            const isRevealed = getRowState(3 + idx);
-            return (
-              <div key={course.id} className="col-lg-4 col-md-6 d-flex">
-                <article
-                  className={`landscape-course-card w-100 d-flex flex-column motion-reveal-up motion-card-hover ${
-                    isRevealed ? "is_revealed" : ""
-                  }`}
-                  style={{
-                    transitionDelay: isRevealed ? `${idx * 70}ms` : "0ms",
-                  }}
-                >
-                  {/* Course Image Wrapper */}
-                  <div className="landscape-course-image-wrap position-relative">
-                    <Image
-                      src={course.image}
-                      alt={course.title}
-                      width={640}
-                      height={360}
-                      className={`landscape-course-img ${
-                        isLogoCard(course.id) ? "landscape-course-img--contain" : ""
-                      }`}
-                    />
-                    <div className="course-mode-badge-wrap position-absolute top-0 end-0 m-3">
-                      {course.isLiveOnly ? (
-                        <span className="badge-live-only d-inline-flex align-items-center">
-                          <span>مباشر تفاعلي فقط (Live Only)</span>
-                          <span className="live-dot me-2" aria-hidden="true"></span>
-                        </span>
-                      ) : (
-                        <span className="badge-live-recorded d-inline-flex align-items-center">
-                          <span>مباشر ومسجل</span>
-                          <i className="fas fa-video me-2" aria-hidden="true"></i>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Card Body */}
-                  <div className="landscape-course-body p-4 d-flex flex-column flex-grow-1">
-                    <div className="course-instructors-row d-flex align-items-center mb-2">
-                      <span className="course-instructor-label text-muted small">المحاضر</span>
-                      <i className="fas fa-user-tie text-emerald mx-2" aria-hidden="true"></i>
-                      <span className="course-instructor-colon text-muted small me-2">:</span>
-                      <span className="course-instructors-text">
-                        {course.instructors.join(" & ")}
-                      </span>
-                    </div>
-
-                    <h3 className="course-title h5 mb-1">{course.title}</h3>
-                    <span className="course-en-title text-muted small mb-3 d-block" dir="ltr">
-                      {course.titleEn}
-                    </span>
-
-                    <p className="course-desc text-muted mb-3 flex-grow-1">
-                      {course.description}
-                    </p>
-
-                    {/* Topics List */}
-                    <div className="course-topics-box p-3 mb-3 rounded">
-                      <span className="topics-heading d-inline-flex align-items-center mb-2 font-weight-bold">
-                        <span>أبرز محاور الكورس</span>
-                        <i className="fas fa-check-circle text-success mx-2" aria-hidden="true"></i>
-                        <span>:</span>
-                      </span>
-                      <ul className="topics-list list-unstyled mb-0">
-                        {course.topics.map((topic, i) => (
-                          <li key={i} className="topic-item mb-1 d-flex align-items-baseline">
-                            <span className="topic-bullet me-2">•</span>
-                            <span>{topic}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    {/* WhatsApp Inquiry CTA */}
-                    <div className="course-cta-wrap mt-auto pt-2">
-                      <a
-                        href={`https://wa.me/201021481109?text=${encodeURIComponent(
-                          `مرحباً المكتب الفني لأعمال اللاندسكيب، أود الاستفسار عن تفاصيل ومواعيد كورس: ${course.title} (${course.titleEn})`
-                        )}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="course-inquire-btn"
-                      >
-                        <span>استفسر أو احجز مقعدك</span>
-                        <i className="fab fa-whatsapp me-2" aria-hidden="true"></i>
-                      </a>
-                    </div>
-                  </div>
-                </article>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Row 3 (Courses 7 & 8 - Centered) */}
-        <div ref={row3Ref} className="row g-4 justify-content-center">
-          {landscapeCourses.courses.slice(6, 8).map((course, idx) => {
-            const isRevealed = getRowState(6 + idx);
-            return (
-              <div key={course.id} className="col-lg-4 col-md-6 d-flex">
-                <article
-                  className={`landscape-course-card w-100 d-flex flex-column motion-reveal-up motion-card-hover ${
-                    isRevealed ? "is_revealed" : ""
-                  }`}
-                  style={{
-                    transitionDelay: isRevealed ? `${idx * 70}ms` : "0ms",
-                  }}
-                >
-                  {/* Course Image Wrapper */}
-                  <div className="landscape-course-image-wrap position-relative">
-                    <Image
-                      src={course.image}
-                      alt={course.title}
-                      width={640}
-                      height={360}
-                      className={`landscape-course-img ${
-                        isLogoCard(course.id) ? "landscape-course-img--contain" : ""
-                      }`}
-                    />
-                    <div className="course-mode-badge-wrap position-absolute top-0 end-0 m-3">
-                      {course.isLiveOnly ? (
-                        <span className="badge-live-only d-inline-flex align-items-center">
-                          <span>مباشر تفاعلي فقط (Live Only)</span>
-                          <span className="live-dot me-2" aria-hidden="true"></span>
-                        </span>
-                      ) : (
-                        <span className="badge-live-recorded d-inline-flex align-items-center">
-                          <span>مباشر ومسجل</span>
-                          <i className="fas fa-video me-2" aria-hidden="true"></i>
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Card Body */}
-                  <div className="landscape-course-body p-4 d-flex flex-column flex-grow-1">
-                    <div className="course-instructors-row d-flex align-items-center mb-2">
-                      <span className="course-instructor-label text-muted small">المحاضر</span>
-                      <i className="fas fa-user-tie text-emerald mx-2" aria-hidden="true"></i>
-                      <span className="course-instructor-colon text-muted small me-2">:</span>
-                      <span className="course-instructors-text">
-                        {course.instructors.join(" & ")}
-                      </span>
-                    </div>
-
-                    <h3 className="course-title h5 mb-1">{course.title}</h3>
-                    <span className="course-en-title text-muted small mb-3 d-block" dir="ltr">
-                      {course.titleEn}
-                    </span>
-
-                    <p className="course-desc text-muted mb-3 flex-grow-1">
-                      {course.description}
-                    </p>
-
-                    {/* Topics List */}
-                    <div className="course-topics-box p-3 mb-3 rounded">
-                      <span className="topics-heading d-inline-flex align-items-center mb-2 font-weight-bold">
-                        <span>أبرز محاور الكورس</span>
-                        <i className="fas fa-check-circle text-success mx-2" aria-hidden="true"></i>
-                        <span>:</span>
-                      </span>
-                      <ul className="topics-list list-unstyled mb-0">
-                        {course.topics.map((topic, i) => (
-                          <li key={i} className="topic-item mb-1 d-flex align-items-baseline">
-                            <span className="topic-bullet me-2">•</span>
-                            <span>{topic}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    {/* WhatsApp Inquiry CTA */}
-                    <div className="course-cta-wrap mt-auto pt-2">
-                      <a
-                        href={`https://wa.me/201021481109?text=${encodeURIComponent(
-                          `مرحباً المكتب الفني لأعمال اللاندسكيب، أود الاستفسار عن تفاصيل ومواعيد كورس: ${course.title} (${course.titleEn})`
-                        )}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="course-inquire-btn"
-                      >
-                        <span>استفسر أو احجز مقعدك</span>
-                        <i className="fab fa-whatsapp me-2" aria-hidden="true"></i>
-                      </a>
-                    </div>
-                  </div>
-                </article>
-              </div>
-            );
-          })}
-        </div>
+        <DynamicProgramCourses program="landscape_design" />
       </div>
     </section>
   );

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { LoadingState, PageHeader, PageShell } from "@/components/ui/PagePrimitives";
 
 export default function EditRoundPage({
   params,
@@ -42,7 +43,7 @@ export default function EditRoundPage({
     setLoading(true);
     const res = await apiRequest(`/v1/admin/rounds/${roundUuid}`);
     if (res.status === 403) {
-      setErrorMsg("عفواً، لا تملك صلاحية تعديل هذه الدفعة (403 Forbidden).");
+      setErrorMsg("ليست لديك صلاحية تعديل هذه الدفعة. يرجى التأكد من الصلاحيات المسندة إلى حسابك.");
       setLoading(false);
       return;
     }
@@ -81,7 +82,7 @@ export default function EditRoundPage({
         router.push(`/signin?redirect=/admin/academy/rounds/${roundUuid}/edit`);
       } else if (!user.is_admin) {
         setLoading(false);
-        setErrorMsg("عفواً، لا تملك صلاحية المشرف للوصول إلى تعديل الدفعة (403 Forbidden).");
+        setErrorMsg("هذه الصفحة متاحة لمشرفي الأكاديمية فقط. يرجى تسجيل الدخول بحساب لديه صلاحية الإدارة.");
       } else {
         loadRound();
       }
@@ -132,36 +133,22 @@ export default function EditRoundPage({
     <main className="main-wrapper" dir="rtl">
       <Header />
 
-      <section className="section_padding" style={{ backgroundColor: "var(--bg-page)", minHeight: "85vh" }}>
-        <div className="container">
-          <div className="mb-4">
-            <Link href={`/admin/academy/rounds/${roundUuid}`} className="text-muted small fw-bold text-decoration-none">
-              <i className="fa-solid fa-arrow-right me-1"></i> العودة لإدارة الدفعة
-            </Link>
-          </div>
+      <PageShell className="admin-round-edit-page">
+          <PageHeader eyebrow="تعديل بيانات الدفعة" eyebrowIcon="fa-solid fa-pen-to-square" title="تعديل بيانات الدفعة التدريبية" description="حدّث المواعيد والسعة ومتطلبات مشروع التخرج دون تغيير سجل الدفعة." actions={<Link href={`/admin/academy/rounds/${roundUuid}`} className="ui-btn ui-btn-secondary"><i className="fa-solid fa-arrow-right" aria-hidden="true"></i> العودة لإدارة الدفعة</Link>} />
 
           <div className="row justify-content-center">
             <div className="col-lg-9">
               {loading ? (
-                <div className="card border-0 shadow-sm p-5 text-center rounded-4">
-                  <div className="spinner-border text-success mx-auto mb-3" role="status"></div>
-                  <p className="text-muted small">جاري تحميل بيانات الدفعة...</p>
-                </div>
+                <LoadingState message="جارٍ تحميل بيانات الدفعة..." />
               ) : (
                 <div
                   className="card border-0 shadow-sm p-4 p-md-5 rounded-4"
                   style={{ backgroundColor: "#ffffff", border: "1px solid var(--border-color)", borderRadius: "24px" }}
                 >
                   <div className="text-center mb-4">
-                    <span
-                      className="d-inline-flex align-items-center gap-2 px-3 py-1.5 rounded-pill fw-bold mb-3"
-                      style={{ backgroundColor: "var(--bg-alt)", color: "var(--brand-action)", fontSize: "12px", border: "1px solid var(--accent-mint)" }}
-                    >
-                      <i className="fa-solid fa-pen-to-square"></i> تعديل بيانات الدفعة #{formData.round_number}
-                    </span>
-                    <h2 className="fw-black mb-2" style={{ color: "var(--brand-primary)" }}>
-                      تعديل بيانات الدفعة التدريبية
-                    </h2>
+                    <div className="auth-section-heading mb-2">
+                      <h2 className="auth-section-title mb-0">بيانات الدفعة #{formData.round_number}</h2>
+                    </div>
                   </div>
 
                   {errorMsg && (
@@ -312,8 +299,7 @@ export default function EditRoundPage({
               )}
             </div>
           </div>
-        </div>
-      </section>
+      </PageShell>
 
       <Footer />
     </main>

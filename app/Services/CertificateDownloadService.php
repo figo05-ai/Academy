@@ -38,6 +38,49 @@ class CertificateDownloadService
             'issue_date' => $certificate->issue_date?->toDateString(),
             'issuance_year' => $certificate->issuance_year,
             'is_historical' => $certificate->is_historical,
+            'verification_url' => rtrim(config('app.url'), '/') . '/certificates/verify/' . $certificate->uuid,
+        ];
+    }
+
+    /**
+     * Public lookup by printed certificate number (e.g. LTO-2026-000269).
+     * Returns null when no certificate matches, and a minimal `inactive` payload
+     * (no student data) when the certificate exists but is deactivated.
+     * Only public fields are exposed — never ids, emails or documents.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function getPublicVerificationByNumber(string $certificateNumber): ?array
+    {
+        $normalized = trim($certificateNumber);
+        if ($normalized === '') {
+            return null;
+        }
+
+        $certificate = Certificate::where('certificate_number', $normalized)->first()
+            ?? Certificate::whereRaw('UPPER(certificate_number) = ?', [mb_strtoupper($normalized)])->first();
+
+        if (! $certificate) {
+            return null;
+        }
+
+        if (! $certificate->is_active) {
+            return [
+                'status' => 'inactive',
+                'is_verified' => false,
+                'certificate_number' => $certificate->certificate_number,
+            ];
+        }
+
+        return [
+            'status' => 'valid',
+            'is_verified' => true,
+            'certificate_number' => $certificate->certificate_number,
+            'student_name_arabic' => $certificate->student_name_arabic,
+            'student_name_english' => $certificate->student_name_english,
+            'course_title' => $certificate->course_title,
+            'issue_date' => $certificate->issue_date?->toDateString(),
+            'is_historical' => $certificate->is_historical,
         ];
     }
 
@@ -151,7 +194,9 @@ class CertificateDownloadService
                 abort(403, 'Download entitlement has expired.');
             }
 
-            // Mark streaming started and consume grant atomically
+            // Mark streaming started and consume the grant atomically. The
+            // completed-download counter is incremented once here; markCompleted
+            // must not increment it again for the same stream.
             $grant->update([
                 'status' => 'streaming',
                 'is_used' => true,

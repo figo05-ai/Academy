@@ -128,9 +128,14 @@ class CertificateDownloadGrant extends Model
      */
     public function markCompleted(int $bytesStreamed): void
     {
+        // streamPdf() counts the download when it atomically consumes the
+        // grant. Direct/legacy callers start from zero, so ensure completion
+        // records at least one without double-counting the streaming path.
+        if ($this->download_count < 1) {
+            $this->download_count = 1;
+        }
         $this->status = 'completed';
         $this->is_used = true;
-        $this->download_count += 1;
         $this->bytes_streamed = $bytesStreamed;
         $this->completed_at = now();
         $this->save();

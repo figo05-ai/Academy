@@ -5,12 +5,15 @@
  * Long-lived authentication tokens are NEVER stored in browser localStorage.
  */
 
+import { normalizeApiError, normalizeNetworkError } from "./messages";
+
 export interface UserProfile {
   uuid: string;
   name: string;
   email: string;
   is_admin: boolean;
   is_supervisor?: boolean;
+  can_manage_tools?: boolean;
   official_english_name?: string | null;
   is_english_name_locked?: boolean;
 }
@@ -21,6 +24,8 @@ export interface ApiResponse<T = any> {
   data?: T;
   message?: string;
   errors?: Record<string, string[]>;
+  fieldErrors?: Record<string, string>;
+  errorCode?: string;
 }
 
 export async function apiRequest<T = any>(
@@ -56,11 +61,14 @@ export async function apiRequest<T = any>(
     }
 
     if (!res.ok) {
+      const normalized = normalizeApiError(json, res.status);
       return {
         ok: false,
         status: res.status,
-        message: json?.message || json?.error || "حدث خطأ أثناء معالجة الطلب.",
+        message: normalized.message,
         errors: json?.errors,
+        fieldErrors: normalized.fieldErrors,
+        errorCode: normalized.code,
         data: json,
       };
     }
@@ -70,11 +78,13 @@ export async function apiRequest<T = any>(
       status: res.status,
       data: json,
     };
-  } catch (err: any) {
+  } catch {
+    const normalized = normalizeNetworkError();
     return {
       ok: false,
-      status: 500,
-      message: err?.message || "تعذر الاتصال بالخادم. يرجى التحقق من الاتصال بالإنترنت.",
+      status: 0,
+      message: normalized.message,
+      fieldErrors: normalized.fieldErrors,
     };
   }
 }

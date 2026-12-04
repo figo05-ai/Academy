@@ -55,4 +55,18 @@ class CertificatePolicy
     {
         return $user->is_admin && $user->isSupervisor();
     }
+
+    public function importHistorical(User $user): bool
+    {
+        return $user->is_admin && $user->isSupervisor();
+    }
+
+    public function toggleStatus(User $user, Certificate $certificate): bool
+    {
+        if ($user->isSupervisor()) {
+            return true;
+        }
+
+        return $user->is_admin && $certificate->course_id && $user->canManageCourse($certificate->course_id);
+    }
 }

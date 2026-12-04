@@ -1250,8 +1250,9 @@ class V1DatabaseFoundationTest extends TestCase
 
         // CAD admin route allows numeric ID resolution
         $this->actingAs($admin);
-        $response = $this->get(route('admin.users.sketchup.edit', ['user' => $user->id]));
+        $response = $this->get(route('admin.users.sketchup.get', ['user' => $user->id]));
         $this->assertEquals(200, $response->getStatusCode());
+        $this->get(route('admin.users.sketchup.edit', ['user' => $user->id]))->assertRedirect();
     }
 
     /**

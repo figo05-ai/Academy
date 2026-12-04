@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { EmptyState, LoadingState, PageHeader, PageShell } from "@/components/ui/PagePrimitives";
 
 interface TemplateLayoutConfig {
   student_name_english?: { x: number; y: number; w?: number; h?: number; size?: number; align?: string };
@@ -194,8 +195,7 @@ export default function CourseCertificateTemplatesPage({
     <main className="main-wrapper" dir="rtl">
       <Header />
 
-      <section className="section_padding" style={{ backgroundColor: "var(--bg-page)", minHeight: "85vh" }}>
-        <div className="container">
+      <PageShell className="admin-certificate-templates-page">
           {/* Breadcrumb Navigation */}
           <div className="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
             <div className="d-flex align-items-center gap-2">
@@ -207,57 +207,16 @@ export default function CourseCertificateTemplatesPage({
                 قوالب وإحداثيات الشهادات
               </span>
             </div>
-
-            <button
-              onClick={() => setUploadModalOpen(true)}
-              className="btn_1 px-4 py-2 small fw-bold d-flex align-items-center gap-2 shadow-sm"
-              style={{ backgroundColor: "var(--brand-action)" }}
-            >
-              <i className="fa-solid fa-cloud-arrow-up"></i>
-              رفع قالب شهادة جديد (PDF)
-            </button>
           </div>
 
-          {/* Hero Banner Card */}
-          <div
-            className="card border-0 shadow-sm p-4 p-md-5 rounded-4 mb-4"
-            style={{
-              backgroundColor: "#ffffff",
-              border: "1px solid var(--border-color)",
-              borderRadius: "24px",
-            }}
-          >
-            <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-              <div>
-                <span
-                  className="d-inline-flex align-items-center gap-2 px-3 py-1.5 rounded-pill fw-bold mb-3"
-                  style={{
-                    backgroundColor: "var(--bg-alt)",
-                    color: "var(--brand-action)",
-                    fontSize: "12px",
-                    border: "1px solid var(--accent-mint)",
-                  }}
-                >
-                  <i className="fa-solid fa-file-pdf text-danger"></i>
-                  قوالب الشهادات المتجهية (Vector PDF Templates)
-                </span>
-
-                <h1 className="fw-black mb-2" style={{ color: "var(--brand-primary)", fontSize: "1.85rem" }}>
-                  قوالب شهادات {course?.title || "الكورس التدريبي"}
-                </h1>
-                <p className="text-muted small mb-0">
-                  إدارة ملفات تصميم القوالب المتجهية بصيغة PDF وتحديد إحداثيات النصوص، الأرقام المسلسلة، ورمز التحقق QR بدقة الطباعة.
-                </p>
-              </div>
-
-              <div className="text-center p-3 rounded-4" style={{ backgroundColor: "var(--bg-alt)", minWidth: "140px" }}>
-                <div className="fs-3 fw-black" style={{ color: "var(--brand-primary)" }}>
-                  {templates.length}
-                </div>
-                <div className="text-muted small fw-bold">قوالب مسجلة</div>
-              </div>
-            </div>
-          </div>
+          <PageHeader
+            eyebrow="قوالب الشهادات المتجهية"
+            eyebrowIcon="fa-solid fa-file-pdf"
+            title={`قوالب شهادات ${course?.title || "الكورس التدريبي"}`}
+            description="إدارة ملفات القوالب المتجهية بصيغة PDF وتحديد إحداثيات النصوص والأرقام ورمز التحقق QR بدقة الطباعة."
+            meta={<span className="badge bg-light text-dark border">القوالب المسجلة: {templates.length}</span>}
+            actions={<button onClick={() => setUploadModalOpen(true)} className="ui-btn ui-btn-primary"><i className="fa-solid fa-cloud-arrow-up" aria-hidden="true" /> رفع قالب جديد</button>}
+          />
 
           {/* Feedback Alerts */}
           {successMsg && (
@@ -282,25 +241,14 @@ export default function CourseCertificateTemplatesPage({
 
           {/* Templates Content */}
           {loading ? (
-            <div className="card border-0 shadow-sm p-5 text-center rounded-4 mx-auto" style={{ maxWidth: "600px" }}>
-              <div className="spinner-border text-success mx-auto mb-3" role="status"></div>
-              <p className="text-muted small">جاري تحميل قوالب الشهادات...</p>
-            </div>
+            <LoadingState message="جارٍ تحميل قوالب الشهادات..." />
           ) : templates.length === 0 ? (
-            <div className="card border-0 shadow-sm p-5 text-center rounded-4 mx-auto" style={{ maxWidth: "600px" }}>
-              <i className="fa-solid fa-file-circle-question text-muted fs-1 mb-3"></i>
-              <h5 className="fw-bold text-muted mb-2">لا توجد قوالب شهادات مخصصة لهذا الكورس حتى الآن</h5>
-              <p className="text-muted small mb-4">
-                قم برفع قالب PDF متجهي جديد لتفعيل إصدار الشهادات التلقائية بدقة متناهية.
-              </p>
-              <button
-                onClick={() => setUploadModalOpen(true)}
-                className="btn_1 px-4 py-2 small fw-bold mx-auto"
-                style={{ backgroundColor: "var(--brand-action)" }}
-              >
-                <i className="fa-solid fa-cloud-arrow-up me-1"></i> رفع القالب الأول
-              </button>
-            </div>
+            <EmptyState
+              title="لا توجد قوالب شهادات مخصصة لهذا الكورس"
+              description="ارفع قالب PDF متجهياً لتفعيل إصدار الشهادات التلقائية بدقة الطباعة."
+              icon="fa-file-circle-question"
+              action={<button onClick={() => setUploadModalOpen(true)} className="ui-btn ui-btn-primary"><i className="fa-solid fa-cloud-arrow-up" aria-hidden="true" /> رفع القالب الأول</button>}
+            />
           ) : (
             <div className="row g-4">
               {templates.map((tpl) => {
@@ -398,8 +346,7 @@ export default function CourseCertificateTemplatesPage({
               })}
             </div>
           )}
-        </div>
-      </section>
+      </PageShell>
 
       {/* Upload New Template Modal */}
       {uploadModalOpen && (

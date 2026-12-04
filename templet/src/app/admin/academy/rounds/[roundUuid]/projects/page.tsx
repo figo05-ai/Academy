@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { EmptyState, PageHeader, PageShell } from "@/components/ui/PagePrimitives";
 
 interface SubmissionListItem {
   uuid: string;
@@ -106,7 +107,7 @@ export default function AdminRoundProjectsPage({
       if (!user) {
         router.push("/signin");
       } else if (!user.is_admin) {
-        setErrorMsg("عذراً، هذه الصفحة مخصصة للمشرفين وإدارة الأكاديمية فقط (403 Forbidden).");
+        setErrorMsg("هذه الصفحة مخصصة لمشرفي الأكاديمية فقط. يرجى تسجيل الدخول بحساب لديه الصلاحية.");
         setLoading(false);
       } else {
         fetchSubmissions(filterStatus);
@@ -135,7 +136,7 @@ export default function AdminRoundProjectsPage({
         <div className="container py-5 text-center min-vh-50">
           <div className="alert alert-danger rounded-4 p-4 max-w-lg mx-auto">
             <i className="fa-solid fa-lock fs-1 mb-3"></i>
-            <h4>غير مصرح بالدخول (403 Forbidden)</h4>
+            <h4>ليست لديك صلاحية الوصول</h4>
             <p className="mb-0">لا تملك صلاحيات إدارة ومراجعة مشاريع التخرج لهذه الدورة.</p>
           </div>
           <Link href="/user/dashboard" className="btn btn-outline-success mt-3 rounded-pill px-4">
@@ -148,61 +149,25 @@ export default function AdminRoundProjectsPage({
   }
 
   return (
-    <main className="main-wrapper" dir="rtl" style={{ backgroundColor: "var(--bg-page)", minHeight: "100vh" }}>
+    <main className="main-wrapper" dir="rtl">
       <Header />
 
-      <div className="container py-4 py-lg-5">
-        {/* Navigation Breadcrumb */}
-        <div className="d-flex align-items-center gap-2 mb-4 text-muted small">
-          <Link href="/admin/academy" className="text-decoration-none text-muted">
-            إدارة الأكاديمية
-          </Link>
-          <i className="fa-solid fa-chevron-left fs-xs"></i>
-          <Link href={`/admin/academy/rounds/${roundUuid}`} className="text-decoration-none text-muted">
-            مركز تحكم الدفعة #{roundInfo?.round_number || ""}
-          </Link>
-          <i className="fa-solid fa-chevron-left fs-xs"></i>
-          <span className="text-dark fw-bold">مراجعة مشاريع التخرج</span>
-        </div>
+      <PageShell className="admin-projects-page">
+        <PageHeader
+          eyebrow={`الدفعة #${roundInfo?.round_number || "الحالية"}`}
+          eyebrowIcon="fa-solid fa-laptop-code"
+          title={`مشاريع تخرج الطلاب (${submissions.length})`}
+          description={`${roundInfo?.course?.title || "كورس الأكاديمية"} — فحص واعتماد التصاميم وإبداء الملاحظات والتوجيهات.`}
+          actions={<Link href={`/admin/academy/rounds/${roundUuid}`} className="ui-btn ui-btn-secondary"><i className="fa-solid fa-arrow-right" aria-hidden="true"></i> العودة لمركز الدفعة</Link>}
+        />
 
         {errorMsg && (
-          <div className="alert alert-danger rounded-4 p-3 mb-4">
+          <div className="alert alert-danger rounded-3 p-3 mb-4" role="alert">
             {errorMsg}
           </div>
         )}
 
-        {/* Header Card */}
-        <div
-          className="card border-0 shadow-sm p-4 p-md-5 rounded-4 mb-4"
-          style={{ backgroundColor: "#ffffff", border: "1px solid var(--border-color)", borderRadius: "24px" }}
-        >
-          <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-            <div>
-              <span
-                className="badge px-3 py-1.5 rounded-pill fw-bold mb-2"
-                style={{ backgroundColor: "var(--bg-alt)", color: "var(--brand-primary)" }}
-              >
-                الدفعة #{roundInfo?.round_number || "الحالية"}
-              </span>
-              <h2 className="fw-black mb-1" style={{ color: "var(--brand-primary)" }}>
-                مشاريع تخرج الطلاب ({submissions.length})
-              </h2>
-              <p className="text-muted mb-0 small">
-                {roundInfo?.course?.title || "كورس الأكاديمية"} — فحص واعتماد التصاميم وإبداء الملاحظات والتوجيهات.
-              </p>
-            </div>
-
-            <Link
-              href={`/admin/academy/rounds/${roundUuid}`}
-              className="btn btn-outline-secondary px-4 py-2 rounded-pill small fw-bold"
-            >
-              <i className="fa-solid fa-arrow-right me-1"></i> العودة لمركز الدفعة
-            </Link>
-          </div>
-
-          <hr className="my-4" style={{ borderColor: "var(--border-color)" }} />
-
-          {/* Filter Status Tabs */}
+        <div className="auth-card">
           <div className="d-flex flex-wrap gap-2">
             {[
               { id: "all", label: "جميع المشاريع" },
@@ -215,10 +180,8 @@ export default function AdminRoundProjectsPage({
               <button
                 key={tab.id}
                 onClick={() => setFilterStatus(tab.id)}
-                className={`btn px-3 py-2 rounded-pill small fw-bold transition-all ${
-                  filterStatus === tab.id
-                    ? "btn-success text-white shadow-sm"
-                    : "btn-light text-muted border"
+                className={`btn px-3 py-2 rounded-pill small fw-bold ${
+                  filterStatus === tab.id ? "btn-success text-white shadow-sm" : "btn-light text-muted border"
                 }`}
               >
                 {tab.label}
@@ -227,23 +190,14 @@ export default function AdminRoundProjectsPage({
           </div>
         </div>
 
-        {/* Submissions List Table / Cards */}
-        <div
-          className="card border-0 shadow-sm p-4 p-md-5 rounded-4 mb-4"
-          style={{ backgroundColor: "#ffffff", border: "1px solid var(--border-color)", borderRadius: "24px" }}
-        >
+        <div className="auth-card">
           {loading ? (
-            <div className="py-5 text-center">
-              <div className="spinner-border text-success" role="status">
-                <span className="visually-hidden">جاري التحميل...</span>
-              </div>
+            <div className="auth-state">
+              <span className="auth-spinner" aria-hidden="true" />
+              <p>جارٍ تحميل مشاريع التخرج...</p>
             </div>
           ) : submissions.length === 0 ? (
-            <div className="py-5 text-center text-muted">
-              <i className="fa-solid fa-folder-open fs-1 mb-3 text-muted opacity-50"></i>
-              <h5 className="fw-bold">لا توجد مشاريع مسجلة في هذا التصنيف</h5>
-              <p className="small mb-0">لم يقم الطلاب برفع مشاريع مطابقة لحالة الفلتر المحددة بعد.</p>
-            </div>
+            <EmptyState title="لا توجد مشاريع مسجلة في هذا التصنيف" description="لم يقم الطلاب برفع مشاريع مطابقة لحالة الفلتر المحددة بعد." icon="fa-folder-open" />
           ) : (
             <div className="table-responsive">
               <table className="table align-middle">
@@ -330,8 +284,7 @@ export default function AdminRoundProjectsPage({
                         <td className="py-3 text-end">
                           <Link
                             href={`/admin/academy/rounds/${roundUuid}/projects/${sub.uuid}`}
-                            className="btn btn-sm btn_1 px-3 py-1.5 fw-bold"
-                            style={{ backgroundColor: "var(--brand-action)" }}
+                            className="btn btn-sm btn-success rounded-pill px-3 py-1.5 fw-bold"
                           >
                             <i className="fa-solid fa-magnifying-glass me-1"></i> مراجعة واعتماد
                           </Link>
@@ -344,7 +297,7 @@ export default function AdminRoundProjectsPage({
             </div>
           )}
         </div>
-      </div>
+      </PageShell>
 
       <Footer />
     </main>

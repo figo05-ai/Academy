@@ -27,10 +27,10 @@ class AutocadAuthController extends Controller
      */
     protected function isConnectionAllowed(Request $request): bool
     {
-        return $request->isSecure()
-            || app()->environment('local', 'testing')
-            || ! app()->environment('production')
-            || in_array($request->getHost(), ['localhost', '127.0.0.1', '::1', '10.0.2.2']);
+        // TLS is mandatory in production. Plain HTTP is tolerated only in a
+        // non-production environment; the client-supplied Host header must never
+        // be trusted here because it is trivially spoofable.
+        return $request->isSecure() || ! app()->environment('production');
     }
 
     /**
@@ -39,6 +39,7 @@ class AutocadAuthController extends Controller
     public function start(Request $request): JsonResponse
     {
         abort_unless($this->isConnectionAllowed($request), 400);
+        $now = Carbon::now('UTC');
 
         // Accept challenge in snake_case, camelCase, or PascalCase (C# client compatibility)
         $challenge = (string) ($request->input('challenge') ?? $request->input('Challenge'));
@@ -61,9 +62,9 @@ class AutocadAuthController extends Controller
             'code_hash' => hash('sha256', $code),
             'challenge' => strtolower($challenge),
             'remember' => $remember,
-            'expires_at' => now()->addMinutes(config('autocad.device_minutes', 5)),
-            'created_at' => now(),
-            'updated_at' => now(),
+            'expires_at' => $now->copy()->addMinutes((int) config('autocad.device_minutes', 5)),
+            'created_at' => $now,
+            'updated_at' => $now,
         ]);
 
         $verificationUri = route('autocad.authorize', ['code' => $code]);
@@ -127,13 +128,15 @@ class AutocadAuthController extends Controller
             }
 
             $expiry = $row->remember ? now()->addDays(config('autocad.remember_days', 30)) : now()->addMinutes(config('session.lifetime', 120));
-            $token = $user->createToken('autocad-plugin-token', ['autocad:access'], $expiry);
+            $tokenName = 'autocad-plugin-token:' . $row->device_hash;
+            $token = $user->createToken($tokenName, ['autocad:access'], $expiry);
 
             return $this->reply([
                 'status' => 'success',
                 'token' => $token->plainTextToken,
                 'token_type' => 'Bearer',
                 'expires_at' => $expiry->toIso8601String(),
+                'device_bound' => true,
             ]);
         });
     }
@@ -251,6 +254,22 @@ class AutocadAuthController extends Controller
                 'error_code' => 'ACCOUNT_DISABLED',
                 'message' => 'Your account is disabled.',
             ], 403);
+        }
+
+        $token = $user->currentAccessToken();
+        $reqDevice = $request->header('X-Device-Code') ?? $request->input('device_code');
+        if ($reqDevice && $token && str_starts_with($token->name, 'autocad-plugin-token:')) {
+            $deviceHash = hash('sha256', strtolower($reqDevice));
+            $boundDevice = substr($token->name, strlen('autocad-plugin-token:'));
+            if ($boundDevice && ! hash_equals($boundDevice, $deviceHash)) {
+                return $this->reply([
+                    'status' => 'error',
+                    'authorized' => false,
+                    'is_licensed' => false,
+                    'error_code' => 'DEVICE_MISMATCH',
+                    'message' => 'Token is bound to a different cryptographic device.',
+                ], 403);
+            }
         }
 
         /** @var \App\Models\AutocadLicense|null $license */

@@ -17,11 +17,21 @@ class GenerateCertificatePdfJob implements ShouldQueue
 
     public int $tries = 3;
     public int $backoff = 5;
+    public int $timeout = 60;
 
     public function __construct(
         public Certificate $certificate,
         public bool $forceRegenerate = false
     ) {}
+
+    public function failed(\Throwable $exception): void
+    {
+        Log::critical("GenerateCertificatePdfJob permanently failed for Certificate [{$this->certificate->uuid}]: " . $exception->getMessage(), [
+            'certificate_id' => $this->certificate->id,
+            'certificate_number' => $this->certificate->certificate_number,
+            'exception' => $exception->getTraceAsString(),
+        ]);
+    }
 
     public function handle(PdfCertificateService $pdfService): void
     {

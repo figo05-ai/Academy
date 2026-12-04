@@ -10,6 +10,7 @@ export const aboutNavAnchors: AboutNavAnchor[] = [
   { id: "vision", title: "رؤيتنا", href: "#vision" },
   { id: "mission", title: "رسالتنا", href: "#mission" },
   { id: "services", title: "خدماتنا", href: "#services" },
+  { id: "why-choose-us", title: "لماذا تختارنا", href: "#why-choose-us" },
   { id: "legal", title: "أوراقنا القانونية", href: "#legal" },
   { id: "contact", title: "تواصل معنا", href: "#contact" },
 ];

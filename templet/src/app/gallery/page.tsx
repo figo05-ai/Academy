@@ -4,7 +4,11 @@ import { useEffect, useState } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Link from "next/link";
+import Image from "next/image";
 import { apiRequest } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
+import GalleryLightbox from "@/components/gallery/GalleryLightbox";
+import { toSameOriginMediaUrl } from "@/lib/media";
 
 interface GalleryImage {
   uuid: string;
@@ -31,40 +35,112 @@ interface PublishedProject {
   images: GalleryImage[];
 }
 
+interface GalleryMeta {
+  current_page: number;
+  last_page: number;
+  per_page: number;
+  total: number;
+  total_all: number;
+  from: number | null;
+  to: number | null;
+}
+
+const PAGE_SIZE = 10;
+
+const EMPTY_META: GalleryMeta = {
+  current_page: 1,
+  last_page: 1,
+  per_page: PAGE_SIZE,
+  total: 0,
+  total_all: 0,
+  from: null,
+  to: null,
+};
+
 export default function PublicGalleryPage() {
+  const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [projects, setProjects] = useState<PublishedProject[]>([]);
+  const [meta, setMeta] = useState<GalleryMeta>(EMPTY_META);
+  const [availableCourses, setAvailableCourses] = useState<string[]>([]);
+  const [page, setPage] = useState(1);
+  const [refreshKey, setRefreshKey] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [moderationSuccessMsg, setModerationSuccessMsg] = useState<string | null>(null);
+  const [unpublishingUuid, setUnpublishingUuid] = useState<string | null>(null);
   const [selectedCourseFilter, setSelectedCourseFilter] = useState<string>("all");
   const [activeModalProject, setActiveModalProject] = useState<PublishedProject | null>(null);
   const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
 
   useEffect(() => {
+    let cancelled = false;
+
     const fetchGallery = async () => {
+      setLoading(true);
+      setErrorMsg(null);
       try {
-        const res = await apiRequest("/v1/gallery/projects");
+        const params = new URLSearchParams({
+          page: String(page),
+          per_page: String(PAGE_SIZE),
+        });
+        if (selectedCourseFilter !== "all") {
+          params.set("course", selectedCourseFilter);
+        }
+
+        const res = await apiRequest(`/v1/gallery/projects?${params.toString()}`);
+        if (cancelled) return;
+
         if (res.ok && res.data) {
           const raw: any = res.data;
           const list: PublishedProject[] = Array.isArray(raw) ? raw : (raw.data || []);
+          const nextMeta: GalleryMeta = raw?.meta ?? {
+            ...EMPTY_META,
+            total: list.length,
+            total_all: list.length,
+            from: list.length ? 1 : null,
+            to: list.length ? list.length : null,
+          };
           setProjects(list);
+          setMeta(nextMeta);
+          setAvailableCourses(
+            Array.isArray(raw?.filters?.courses)
+              ? raw.filters.courses
+              : Array.from(new Set(list.map((p) => p.course_title).filter(Boolean)))
+          );
+          // The API clamps an out-of-range page (e.g. after unpublishing the
+          // last card); mirror that so the pagination controls stay correct.
+          if (nextMeta.current_page !== page) {
+            setPage(nextMeta.current_page);
+          }
         } else {
           setErrorMsg(res.message || "فشل تحميل معرض المشاريع المعتمدة.");
         }
       } catch (err: any) {
-        setErrorMsg(err?.message || "فشل تحميل معرض المشاريع المعتمدة.");
+        if (!cancelled) setErrorMsg(err?.message || "فشل تحميل معرض المشاريع المعتمدة.");
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchGallery();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [page, selectedCourseFilter, refreshKey]);
 
-  const courseList = Array.from(new Set(projects.map((p) => p.course_title).filter(Boolean)));
+  const pageNumbers: Array<number | "ellipsis"> = [];
+  for (let index = 1; index <= meta.last_page; index++) {
+    if (index === 1 || index === meta.last_page || Math.abs(index - page) <= 1) {
+      pageNumbers.push(index);
+    } else if (pageNumbers[pageNumbers.length - 1] !== "ellipsis") {
+      pageNumbers.push("ellipsis");
+    }
+  }
 
-  const filteredProjects = selectedCourseFilter === "all"
-    ? projects
-    : projects.filter((p) => p.course_title === selectedCourseFilter);
+  const selectCourseFilter = (course: string) => {
+    setSelectedCourseFilter(course);
+    setPage(1);
+  };
 
   const openLightbox = (project: PublishedProject) => {
     setActiveModalProject(project);
@@ -75,14 +151,33 @@ export default function PublicGalleryPage() {
     setActiveModalProject(null);
   };
 
-  const nextImage = () => {
-    if (!activeModalProject) return;
-    setActiveImageIndex((prev) => (prev + 1) % activeModalProject.images.length);
-  };
+  const handleUnpublish = async (projectUuid: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (!confirm("هل أنت متأكد من إلغاء نشر هذا المشروع من المعرض العام؟")) return;
 
-  const prevImage = () => {
-    if (!activeModalProject) return;
-    setActiveImageIndex((prev) => (prev - 1 + activeModalProject.images.length) % activeModalProject.images.length);
+    setUnpublishingUuid(projectUuid);
+    setModerationSuccessMsg(null);
+    try {
+      const res = await apiRequest(`/v1/admin/submissions/${projectUuid}/toggle-publication`, {
+        method: "POST",
+        body: JSON.stringify({ is_published: false }),
+      });
+
+      if (res.ok) {
+        setProjects((prev) => prev.filter((p) => p.uuid !== projectUuid));
+        setModerationSuccessMsg("تم إلغاء نشر المشروع من المعرض العام بنجاح.");
+        setRefreshKey((key) => key + 1);
+        if (activeModalProject?.uuid === projectUuid) {
+          closeLightbox();
+        }
+      } else {
+        alert(res.message || "فشل إلغاء نشر المشروع.");
+      }
+    } catch (err: any) {
+      alert(err?.message || "تعذر الاتصال بالخادم.");
+    } finally {
+      setUnpublishingUuid(null);
+    }
   };
 
   return (
@@ -95,8 +190,8 @@ export default function PublicGalleryPage() {
           <span className="badge bg-success-subtle text-success px-3 py-1.5 rounded-pill mb-3 fw-bold">
             🌟 معرض الأعمال والتميز
           </span>
-          <h1 className="fw-black mb-3">مشاريع تخرج متدربي الأكاديمية</h1>
-          <p className="lead opacity-75 max-w-2xl mx-auto small mb-0">
+          <h1 className="fw-black text-white mb-3">مشاريع تخرج متدربي الأكاديمية</h1>
+          <p className="lead text-white max-w-2xl mx-auto small mb-0">
             نماذج تطبيقية حقيقية تم تصميمها وإخراجها بواسطة مهندسينا ومتدربينا وفق أعلى المعايير الهندسية والمعمارية لمشاريع اللاندسكيب.
           </p>
         </div>
@@ -104,20 +199,20 @@ export default function PublicGalleryPage() {
 
       <div className="container py-5">
         {/* Filter Pills */}
-        {courseList.length > 0 && (
+        {availableCourses.length > 0 && (
           <div className="d-flex flex-wrap justify-content-center gap-2 mb-5">
             <button
-              onClick={() => setSelectedCourseFilter("all")}
+              onClick={() => selectCourseFilter("all")}
               className={`btn px-4 py-2 rounded-pill small fw-bold transition-all ${
                 selectedCourseFilter === "all" ? "btn-success shadow-sm" : "btn-light border text-muted"
               }`}
             >
-              جميع الكورسات ({projects.length})
+              جميع الكورسات ({meta.total_all})
             </button>
-            {courseList.map((c) => (
+            {availableCourses.map((c) => (
               <button
                 key={c}
-                onClick={() => setSelectedCourseFilter(c)}
+                onClick={() => selectCourseFilter(c)}
                 className={`btn px-4 py-2 rounded-pill small fw-bold transition-all ${
                   selectedCourseFilter === c ? "btn-success shadow-sm" : "btn-light border text-muted"
                 }`}
@@ -128,6 +223,14 @@ export default function PublicGalleryPage() {
           </div>
         )}
 
+        {/* Moderation Feedback */}
+        {moderationSuccessMsg && (
+          <div className="alert alert-success alert-dismissible fade show rounded-4 p-3 mb-4 text-center" role="alert">
+            <i className="fa-solid fa-circle-check me-2"></i> {moderationSuccessMsg}
+            <button type="button" className="btn-close" onClick={() => setModerationSuccessMsg(null)} aria-label="Close"></button>
+          </div>
+        )}
+
         {/* Gallery Grid */}
         {loading ? (
           <div className="py-5 text-center">
@@ -135,7 +238,7 @@ export default function PublicGalleryPage() {
               <span className="visually-hidden">جاري التحميل...</span>
             </div>
           </div>
-        ) : filteredProjects.length === 0 ? (
+        ) : projects.length === 0 ? (
           <div className="py-5 text-center text-muted">
             <i className="fa-solid fa-layer-group fs-1 mb-3 opacity-50"></i>
             <h4 className="fw-bold">لا توجد مشاريع منشورة حالياً في المعرض</h4>
@@ -146,7 +249,7 @@ export default function PublicGalleryPage() {
           </div>
         ) : (
           <div className="row g-4">
-            {filteredProjects.map((project) => (
+            {projects.map((project) => (
               <div className="col-md-6 col-lg-4" key={project.uuid}>
                 <div
                   className="card border-0 shadow-sm h-100 rounded-4 overflow-hidden transition-all hover-translate-up"
@@ -155,15 +258,35 @@ export default function PublicGalleryPage() {
                 >
                   {/* Cover Image Container */}
                   <div className="position-relative bg-dark" style={{ height: "240px" }}>
-                    <img
-                      src={project.cover_image?.view_url || "/bg/hero-banner.png"}
+                    <Image
+                      src={toSameOriginMediaUrl(project.cover_image?.view_url || "/bg/hero-banner.png")}
                       alt={project.project_title}
-                      className="w-100 h-100 object-fit-cover"
-                      loading="lazy"
+                      fill
+                      sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                      quality={85}
+                      style={{ objectFit: "cover" }}
                     />
                     <div className="position-absolute top-0 start-0 m-3 badge bg-dark bg-opacity-75 rounded-pill px-3 py-1 small">
                       {project.course_title}
                     </div>
+                    {user?.is_admin && !project.uuid.startsWith("legacy-") && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-danger rounded-pill px-3 py-1 position-absolute top-0 end-0 m-3 shadow"
+                        style={{ zIndex: 5 }}
+                        disabled={unpublishingUuid === project.uuid}
+                        onClick={(e) => handleUnpublish(project.uuid, e)}
+                        title="إلغاء النشر من المعرض العام"
+                      >
+                        {unpublishingUuid === project.uuid ? (
+                          <span className="spinner-border spinner-border-sm" role="status"></span>
+                        ) : (
+                          <>
+                            <i className="fa-solid fa-eye-slash me-1"></i> إلغاء النشر
+                          </>
+                        )}
+                      </button>
+                    )}
                     <div className="position-absolute bottom-0 end-0 m-3 badge bg-success shadow-sm rounded-pill px-3 py-1 small">
                       {project.images.length} صور تصاميم
                     </div>
@@ -194,85 +317,72 @@ export default function PublicGalleryPage() {
             ))}
           </div>
         )}
-      </div>
 
-      {/* Lightbox Modal */}
-      {activeModalProject && (
-        <div
-          className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center bg-dark bg-opacity-95"
-          style={{ zIndex: 1050 }}
-          onClick={closeLightbox}
-        >
-          <div
-            className="position-relative w-100 max-w-5xl p-3 p-md-4 text-center"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Close Button */}
+        {!loading && meta.total > 0 && (
+          <div className="gallery-results-summary text-center text-muted small mt-4">
+            عرض {meta.from}–{meta.to} من {meta.total} مشروع
+          </div>
+        )}
+
+        {!loading && meta.last_page > 1 && (
+          <nav className="gallery-pagination" aria-label="صفحات معرض المشاريع" dir="rtl">
             <button
               type="button"
-              onClick={closeLightbox}
-              className="btn btn-light position-absolute top-0 end-0 m-3 rounded-circle p-2 shadow-lg"
-              title="إغلاق"
+              className="gallery-pagination-btn"
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              disabled={page <= 1}
+              aria-label="الصفحة السابقة"
             >
-              <i className="fa-solid fa-xmark fs-5"></i>
+              <i className="fa-solid fa-chevron-right" aria-hidden="true" />
+              <span>السابق</span>
             </button>
 
-            {/* Modal Header */}
-            <div className="text-start text-white mb-3">
-              <h3 className="fw-bold mb-1">{activeModalProject.project_title}</h3>
-              <p className="text-white-50 small mb-0">
-                المهندس: {activeModalProject.student_name} | {activeModalProject.course_title} — الدفعة #{activeModalProject.round_number}
-              </p>
-            </div>
-
-            {/* Main Image Box */}
-            <div className="position-relative bg-black rounded-4 overflow-hidden shadow-2xl mb-3 d-flex align-items-center justify-content-center" style={{ minHeight: "400px", maxHeight: "65vh" }}>
-              {activeModalProject.images.length > 1 && (
-                <>
-                  <button
-                    type="button"
-                    onClick={prevImage}
-                    className="btn btn-dark bg-opacity-50 position-absolute start-0 m-3 rounded-circle p-3 text-white"
-                  >
-                    <i className="fa-solid fa-chevron-right fs-5"></i>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={nextImage}
-                    className="btn btn-dark bg-opacity-50 position-absolute end-0 m-3 rounded-circle p-3 text-white"
-                  >
-                    <i className="fa-solid fa-chevron-left fs-5"></i>
-                  </button>
-                </>
-              )}
-
-              <img
-                src={activeModalProject.images[activeImageIndex]?.view_url}
-                alt={activeModalProject.project_title}
-                className="img-fluid rounded-3 object-fit-contain max-vh-60"
-              />
-            </div>
-
-            {/* Image Thumbnails strip */}
-            {activeModalProject.images.length > 1 && (
-              <div className="d-flex justify-content-center gap-2 overflow-x-auto py-2">
-                {activeModalProject.images.map((img, idx) => (
-                  <img
-                    key={img.uuid}
-                    src={img.view_url}
-                    alt="thumbnail"
-                    onClick={() => setActiveImageIndex(idx)}
-                    className={`rounded-2 object-fit-cover cursor-pointer border-2 ${
-                      activeImageIndex === idx ? "border-success opacity-100" : "border-transparent opacity-50"
-                    }`}
-                    style={{ width: "64px", height: "48px" }}
-                  />
-                ))}
-              </div>
+            {pageNumbers.map((item, index) =>
+              item === "ellipsis" ? (
+                <span key={`ellipsis-${index}`} className="gallery-pagination-ellipsis" aria-hidden="true">
+                  …
+                </span>
+              ) : (
+                <button
+                  key={item}
+                  type="button"
+                  className={`gallery-pagination-btn gallery-pagination-number ${item === page ? "is-active" : ""}`}
+                  onClick={() => setPage(item)}
+                  aria-current={item === page ? "page" : undefined}
+                  aria-label={`الصفحة ${item}`}
+                >
+                  {item}
+                </button>
+              )
             )}
-          </div>
-        </div>
-      )}
+
+            <button
+              type="button"
+              className="gallery-pagination-btn"
+              onClick={() => setPage((current) => Math.min(meta.last_page, current + 1))}
+              disabled={page >= meta.last_page}
+              aria-label="الصفحة التالية"
+            >
+              <span>التالي</span>
+              <i className="fa-solid fa-chevron-left" aria-hidden="true" />
+            </button>
+          </nav>
+        )}
+      </div>
+
+      <GalleryLightbox
+        project={activeModalProject}
+        activeIndex={activeImageIndex}
+        onClose={closeLightbox}
+        onChangeIndex={setActiveImageIndex}
+        isAdmin={Boolean(user?.is_admin) && !activeModalProject?.uuid.startsWith("legacy-")}
+        unpublishing={unpublishingUuid === activeModalProject?.uuid}
+        onUnpublish={
+          activeModalProject
+            ? () => handleUnpublish(activeModalProject.uuid)
+            : undefined
+        }
+      />
 
       <Footer />
     </main>

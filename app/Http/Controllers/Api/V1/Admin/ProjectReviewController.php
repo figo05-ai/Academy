@@ -214,4 +214,41 @@ class ProjectReviewController extends Controller
             ], 422);
         }
     }
+
+    /**
+     * Toggle gallery publication status (unpublish / publish).
+     */
+    public function togglePublication(Request $request, StudentProjectSubmission $submission): JsonResponse
+    {
+        Gate::authorize('review', $submission);
+
+        $validated = $request->validate([
+            'is_published' => 'required|boolean',
+        ]);
+
+        try {
+            $updated = $this->submissionService->toggleGalleryPublication(
+                $request->user(),
+                $submission,
+                (bool) $validated['is_published']
+            );
+
+            return response()->json([
+                'success' => true,
+                'message' => $updated->is_published_to_works
+                    ? 'تم نشر المشروع في المعرض العام بنجاح.'
+                    : 'تم إلغاء نشر المشروع من المعرض العام بنجاح.',
+                'is_published_to_works' => (bool) $updated->is_published_to_works,
+            ]);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (Exception $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+    }
 }

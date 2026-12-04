@@ -4,12 +4,16 @@ import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { navigationItems } from "@/data/navigation";
+import { navigationItems, type NavItem } from "@/data/navigation";
 import { ACADEMY_SOCIAL_LINKS } from "@/data/social";
 import { useAuth } from "@/lib/auth-context";
+import { useToolsNav } from "@/lib/tools-nav-context";
+import { filterNavigationItems } from "@/lib/navigation-access";
+import NotificationsBell from "@/components/NotificationsBell";
 
 export default function Header() {
-  const { user, logout } = useAuth();
+  const { user, logout, certificateAccess } = useAuth();
+  const { tools: catalogueTools, loaded: toolsNavLoaded } = useToolsNav();
   const pathname = usePathname();
   const [isSticky, setIsSticky] = useState(false);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -20,6 +24,28 @@ export default function Header() {
 
   // Mobile drawer expanded accordion state (array of item IDs)
   const [expandedMobileItems, setExpandedMobileItems] = useState<string[]>([]);
+
+  // Role-based navigation: admin links come from the backend profile, and the
+  // certificates section is additionally gated by backend eligibility.
+  // The tools dropdown is replaced with the published MySQL catalogue as soon
+  // as it is available; until then the approved static fallback is rendered so
+  // the server HTML and first client render match.
+  const navigationWithTools: NavItem[] = toolsNavLoaded
+    ? navigationItems.map((item) => {
+        if (item.id !== "tools") return item;
+        const children = catalogueTools.map((tool) => ({
+          id: `tool-${tool.slug}`,
+          title: tool.label,
+          href: `/tools/${tool.slug}`,
+          dir: "ltr" as const,
+        }));
+        return { ...item, children: children.length > 0 ? children : undefined };
+      })
+    : navigationItems;
+
+  const visibleNavigationItems = filterNavigationItems(navigationWithTools, user).filter(
+    (item) => !item.requiresCertificateAccess || certificateAccess
+  );
 
   const headerRef = useRef<HTMLElement>(null);
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -184,7 +210,7 @@ export default function Header() {
           <div className="ab-hamburger-menu d-block d-lg-none mb-40">
             <nav aria-label="قائمة الموبايل">
               <ul className="ab-nav-list" dir="rtl">
-                {navigationItems.map((item) => {
+                {visibleNavigationItems.map((item) => {
                   const hasChildren = Boolean(item.children && item.children.length > 0);
                   const isExpanded = expandedMobileItems.includes(item.id);
 
@@ -339,6 +365,14 @@ export default function Header() {
 
             {/* Mobile Drawer Actions */}
             <div className="mobile-drawer-actions mt-4 pt-3 border-top">
+              {user && (
+                <div className="d-flex justify-content-between align-items-center mb-3">
+                  <span className="fw-bold small" style={{ color: "var(--brand-primary)" }}>
+                    الإشعارات
+                  </span>
+                  <NotificationsBell />
+                </div>
+              )}
               {user ? (
                 <>
                   <div className="p-2.5 rounded-3 mb-2 text-center" style={{ backgroundColor: "var(--bg-alt)" }}>
@@ -441,7 +475,7 @@ export default function Header() {
                 <div className="ab-main-menu d-flex justify-content-center" dir="rtl">
                   <nav className="ab-nav ab-mobile-menu-active nav-capsule" aria-label="القائمة الرئيسية">
                     <ul className="ab-nav-list" dir="rtl" role="menubar">
-                      {navigationItems.map((item) => {
+                      {visibleNavigationItems.map((item) => {
                         const hasChildren = Boolean(item.children && item.children.length > 0);
                         const isCurrentActive = item.href
                           ? item.href === "/"
@@ -778,17 +812,19 @@ export default function Header() {
               <div className="col-xl-3 col-lg-3 col-6 ab-header-btn-col" style={{ textAlign: "left", direction: "rtl" }}>
                 <div className="buttons_area d-inline-flex align-items-center gap-2">
                   {user ? (
-                    <div className="d-inline-flex align-items-center gap-2">
+                    <div className="ab-header-user-bar">
+                      <NotificationsBell />
                       <Link
                         href={user.is_admin ? "/admin/academy" : "/user/dashboard"}
-                        className="btn btn-sm btn-light border rounded-pill px-3 py-1.5 fw-bold d-inline-flex align-items-center gap-1.5"
-                        style={{ fontSize: "12px", color: "var(--brand-primary)" }}
-                        title="لوحة المتابعة"
+                        className="ab-header-user-pill"
+                        title={user.is_admin ? "لوحة إدارة الأكاديمية" : "لوحة المتابعة"}
                       >
-                        <i className="fa-solid fa-user-circle text-success fs-6"></i>
-                        <span>{user.name.split(" ")[0]}</span>
+                        <span className="ab-header-user-avatar" aria-hidden="true">
+                          <i className="fa-solid fa-user"></i>
+                        </span>
+                        <span className="ab-header-user-name">{user.name.split(" ")[0]}</span>
                         {user.is_admin && (
-                          <span className="badge px-1.5 py-0.5 rounded-pill" style={{ backgroundColor: "#ede9fe", color: "#6d28d9", fontSize: "10px" }}>
+                          <span className="ab-header-role-badge">
                             مشرف
                           </span>
                         )}
@@ -796,11 +832,11 @@ export default function Header() {
                       <button
                         type="button"
                         onClick={() => logout()}
-                        className="btn btn-sm btn-outline-danger rounded-pill px-2.5 py-1 fw-bold"
-                        style={{ fontSize: "12px" }}
+                        className="ab-header-logout-btn"
                         title="تسجيل الخروج"
+                        aria-label="تسجيل الخروج"
                       >
-                        <i className="fa-solid fa-arrow-right-from-bracket"></i>
+                        <i className="fa-solid fa-right-from-bracket"></i>
                       </button>
                     </div>
                   ) : (

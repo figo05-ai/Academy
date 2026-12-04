@@ -51,6 +51,16 @@ export function useScrollReveal<T extends HTMLElement = HTMLDivElement>(
       return;
     }
 
+    // Mark document as motion-ready for progressive enhancement
+    document.documentElement.classList.add("motion-ready");
+
+    // 3b. Immediate reveal if element is already in or above the viewport on mount
+    const rect = target.getBoundingClientRect();
+    if (rect.top < window.innerHeight) {
+      requestAnimationFrame(() => setIsRevealed(true));
+      return;
+    }
+
     // 4. Scroll reveal observer with standardized tokens
     const observer = new IntersectionObserver(
       (entries) => {
@@ -67,8 +77,8 @@ export function useScrollReveal<T extends HTMLElement = HTMLDivElement>(
         }
       },
       {
-        threshold: options?.threshold ?? 0.12,
-        rootMargin: options?.rootMargin ?? "0px 0px -12% 0px",
+        threshold: options?.threshold ?? 0.01,
+        rootMargin: options?.rootMargin ?? "0px",
       }
     );
 

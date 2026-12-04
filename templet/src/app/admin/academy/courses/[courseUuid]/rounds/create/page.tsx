@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { PageHeader, PageShell } from "@/components/ui/PagePrimitives";
 
 export default function CreateRoundPage({
   params,
@@ -25,7 +26,7 @@ export default function CreateRoundPage({
       if (!user) {
         router.push(`/signin?redirect=/admin/academy/courses/${courseUuid}/rounds/create`);
       } else if (!user.is_admin) {
-        setErrorMsg("عفواً، لا تملك صلاحية المشرف للوصول إلى هذه الصفحة (403 Forbidden).");
+        setErrorMsg("هذه الصفحة متاحة لمشرفي الأكاديمية فقط. يرجى تسجيل الدخول بحساب لديه صلاحية الإدارة.");
       }
     }
   }, [user, authLoading, courseUuid]);
@@ -92,13 +93,8 @@ export default function CreateRoundPage({
     <main className="main-wrapper" dir="rtl">
       <Header />
 
-      <section className="section_padding" style={{ backgroundColor: "var(--bg-page)", minHeight: "85vh" }}>
-        <div className="container">
-          <div className="mb-4">
-            <Link href={`/admin/academy/courses/${courseUuid}/rounds`} className="text-muted small fw-bold text-decoration-none">
-              <i className="fa-solid fa-arrow-right me-1"></i> العودة لقائمة الدفعات
-            </Link>
-          </div>
+      <PageShell className="admin-round-create-page">
+          <PageHeader eyebrow="إعداد دفعة جديدة" eyebrowIcon="fa-solid fa-plus-circle" title="إنشاء دفعة تدريبية جديدة" description="حدد المعايير الأساسية والمواعيد ومتطلبات التخرج قبل تفعيل الدفعة." actions={<Link href={`/admin/academy/courses/${courseUuid}/rounds`} className="ui-btn ui-btn-secondary"><i className="fa-solid fa-arrow-right" aria-hidden="true"></i> العودة لقائمة الدفعات</Link>} />
 
           <div className="row justify-content-center">
             <div className="col-lg-9">
@@ -106,17 +102,11 @@ export default function CreateRoundPage({
                 className="card border-0 shadow-sm p-4 p-md-5 rounded-4"
                 style={{ backgroundColor: "#ffffff", border: "1px solid var(--border-color)", borderRadius: "24px" }}
               >
-                <div className="text-center mb-4">
-                  <span
-                    className="d-inline-flex align-items-center gap-2 px-3 py-1.5 rounded-pill fw-bold mb-3"
-                    style={{ backgroundColor: "var(--bg-alt)", color: "var(--brand-action)", fontSize: "12px", border: "1px solid var(--accent-mint)" }}
-                  >
-                    <i className="fa-solid fa-plus-circle"></i> إعداد دفعة جديدة
-                  </span>
-                  <h2 className="fw-black mb-2" style={{ color: "var(--brand-primary)" }}>
-                    إنشاء دفعة تدريبية جديدة
-                  </h2>
-                  <p className="text-muted small mb-0">حدد المعايير الأساسية ومواعيد البداية والختام ومتطلبات التخرج.</p>
+                <div className="auth-section-heading mb-4">
+                  <div>
+                    <h2 className="auth-section-title mb-1">بيانات الدفعة الجديدة</h2>
+                    <p className="auth-section-description mb-0">أدخل البيانات الأساسية ثم راجع متطلبات المشروع قبل الحفظ.</p>
+                  </div>
                 </div>
 
                 {errorMsg && (
@@ -325,8 +315,7 @@ export default function CreateRoundPage({
               </div>
             </div>
           </div>
-        </div>
-      </section>
+      </PageShell>
 
       <Footer />
     </main>

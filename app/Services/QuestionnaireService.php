@@ -204,4 +204,116 @@ class QuestionnaireService
             'questions' => $stats,
         ];
     }
+
+    /**
+     * Update a question, strictly enforcing version immutability if answers already exist.
+     */
+    public function updateQuestion(
+        User $admin,
+        Course $course,
+        QuestionnaireQuestion $question,
+        array $data
+    ): QuestionnaireQuestion {
+        if (! $admin->canManageCourse($course->id)) {
+            throw new \Illuminate\Auth\Access\AuthorizationException('Unauthorized course administration.');
+        }
+
+        if ($question->course_id !== $course->id) {
+            throw ValidationException::withMessages([
+                'question' => 'Question does not belong to this course.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($admin, $course, $question, $data) {
+            $hasAnswers = $question->answers()->exists();
+
+            // Detect if core evaluation content changed
+            $contentChanged = false;
+            if (isset($data['question_text']) && trim($data['question_text']) !== trim($question->question_text)) {
+                $contentChanged = true;
+            }
+            if (isset($data['question_type']) && $data['question_type'] !== $question->question_type) {
+                $contentChanged = true;
+            }
+            if (isset($data['options']) && json_encode($data['options']) !== json_encode($question->options)) {
+                $contentChanged = true;
+            }
+
+            // If answers exist and content changed: archive old and spawn new version
+            if ($hasAnswers && $contentChanged) {
+                $question->update(['is_active' => false]);
+
+                $currentVer = (float) ($question->version ?: 1.0);
+                $nextVer = number_format($currentVer + 1.0, 1);
+
+                return QuestionnaireQuestion::create([
+                    'course_id' => $course->id,
+                    'version' => $data['version'] ?? $nextVer,
+                    'question_text' => $data['question_text'] ?? $question->question_text,
+                    'question_type' => $data['question_type'] ?? $question->question_type,
+                    'options' => array_key_exists('options', $data) ? $data['options'] : $question->options,
+                    'is_required' => $data['is_required'] ?? $question->is_required,
+                    'sort_order' => $data['sort_order'] ?? $question->sort_order,
+                    'is_active' => $data['is_active'] ?? true,
+                    'created_by_admin_id' => $admin->id,
+                ]);
+            }
+
+            // Safe in-place update
+            $question->update([
+                'question_text' => $data['question_text'] ?? $question->question_text,
+                'question_type' => $data['question_type'] ?? $question->question_type,
+                'options' => array_key_exists('options', $data) ? $data['options'] : $question->options,
+                'is_required' => $data['is_required'] ?? $question->is_required,
+                'sort_order' => $data['sort_order'] ?? $question->sort_order,
+                'is_active' => $data['is_active'] ?? $question->is_active,
+                'version' => $data['version'] ?? $question->version,
+            ]);
+
+            return $question->fresh();
+        });
+    }
+
+    /**
+     * Safely delete or deactivate a question.
+     */
+    public function deleteQuestion(User $admin, Course $course, QuestionnaireQuestion $question): void
+    {
+        if (! $admin->canManageCourse($course->id)) {
+            throw new \Illuminate\Auth\Access\AuthorizationException('Unauthorized course administration.');
+        }
+
+        if ($question->course_id !== $course->id) {
+            throw ValidationException::withMessages([
+                'question' => 'Question does not belong to this course.',
+            ]);
+        }
+
+        // If answers exist, preserve historic data and soft-deactivate
+        if ($question->answers()->exists()) {
+            $question->update(['is_active' => false]);
+            return;
+        }
+
+        $question->delete();
+    }
+
+    /**
+     * Reorder questions for a course.
+     */
+    public function reorderQuestions(User $admin, Course $course, array $questionUuids): void
+    {
+        if (! $admin->canManageCourse($course->id)) {
+            throw new \Illuminate\Auth\Access\AuthorizationException('Unauthorized course administration.');
+        }
+
+        DB::transaction(function () use ($course, $questionUuids) {
+            foreach ($questionUuids as $order => $uuid) {
+                QuestionnaireQuestion::where('course_id', $course->id)
+                    ->where('uuid', $uuid)
+                    ->update(['sort_order' => $order]);
+            }
+        });
+    }
 }
+

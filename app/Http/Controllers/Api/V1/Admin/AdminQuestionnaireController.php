@@ -13,6 +13,9 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Routing\Controller;
 use Illuminate\Validation\ValidationException;
 
+use App\Http\Requests\V1\UpdateQuestionnaireQuestionRequest;
+use Illuminate\Http\Request;
+
 class AdminQuestionnaireController extends Controller
 {
     public function __construct(
@@ -51,6 +54,74 @@ class AdminQuestionnaireController extends Controller
                 'message' => $e->getMessage(),
                 'errors' => $e->errors(),
             ], 422);
+        } catch (Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * Update a questionnaire question with version immutability.
+     */
+    public function update(
+        UpdateQuestionnaireQuestionRequest $request,
+        Course $course,
+        QuestionnaireQuestion $question
+    ): JsonResponse {
+        try {
+            $updated = $this->questionnaireService->updateQuestion(
+                $request->user(),
+                $course,
+                $question,
+                $request->validated()
+            );
+
+            return (new QuestionnaireQuestionResource($updated))->response()->setStatusCode(200);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'message' => $e->getMessage(),
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * Safely delete or deactivate a questionnaire question.
+     */
+    public function destroy(Course $course, QuestionnaireQuestion $question): JsonResponse
+    {
+        try {
+            $this->questionnaireService->deleteQuestion(
+                auth()->user(),
+                $course,
+                $question
+            );
+
+            return response()->json(['message' => 'تم تحديث أو حذف السؤال بنجاح.'], 200);
+        } catch (Exception $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+    }
+
+    /**
+     * Reorder questionnaire questions.
+     */
+    public function reorder(Request $request, Course $course): JsonResponse
+    {
+        $validated = $request->validate([
+            'question_uuids' => 'required|array',
+            'question_uuids.*' => 'uuid|exists:questionnaire_questions,uuid',
+        ]);
+
+        try {
+            $this->questionnaireService->reorderQuestions(
+                $request->user(),
+                $course,
+                $validated['question_uuids']
+            );
+
+            return response()->json(['message' => 'تم إعادة ترتيب الأسئلة بنجاح.'], 200);
         } catch (Exception $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

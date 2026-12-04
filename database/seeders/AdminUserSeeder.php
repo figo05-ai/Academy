@@ -15,7 +15,7 @@ class AdminUserSeeder extends Seeder
     public function run(): void
     {
         // أولاً، نتأكد من أن لا يوجد أي مستخدم آخر لديه صلاحيات الأدمن
-        User::where('is_admin', true)->update(['is_admin' => false]);
+        User::where('is_admin', true)->update(['is_admin' => false, 'is_supervisor' => false]);
 
         // Now create or update admin user using environment configuration
         $adminPassword = env('ADMIN_DEFAULT_PASSWORD', 'SecureAdminPass!' . rand(1000, 9999));
@@ -26,6 +26,7 @@ class AdminUserSeeder extends Seeder
                 'name' => 'Gorge Admin',
                 'password' => Hash::make($adminPassword),
                 'is_admin' => true,
+                'is_supervisor' => true,
             ]
         );
     }

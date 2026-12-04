@@ -166,6 +166,7 @@ echo -e "    ${GREEN}[✓] Environment configured properly.${NC}"
 # 6. Trap Exit Signals to Gracefully Kill ONLY its Own Processes
 LARAVEL_PID=""
 NEXT_PID=""
+QUEUE_PID=""
 
 cleanup() {
     # Disable trap to avoid recursive calls
@@ -182,11 +183,17 @@ cleanup() {
         terminate_process_tree "$NEXT_PID" 15
     fi
 
+    if [[ -n "$QUEUE_PID" ]]; then
+        echo -e "    Stopping queue worker (PID $QUEUE_PID and children)..."
+        terminate_process_tree "$QUEUE_PID" 15
+    fi
+
     sleep 1
 
     # Force kill if still responding
     if [[ -n "$LARAVEL_PID" ]]; then terminate_process_tree "$LARAVEL_PID" 9; fi
     if [[ -n "$NEXT_PID" ]]; then terminate_process_tree "$NEXT_PID" 9; fi
+    if [[ -n "$QUEUE_PID" ]]; then terminate_process_tree "$QUEUE_PID" 9; fi
 
     rm -f "$PID_FILE"
     echo -e "${GREEN}[✓] All development processes stopped cleanly.${NC}"
@@ -203,8 +210,16 @@ echo -e "${GREEN}[2/2] Starting Next.js frontend on http://localhost:3000 ...${N
 (cd "$TEMPLET_DIR" && npm run dev -- -p "$NEXT_PORT") &
 NEXT_PID=$!
 
+# Certificate PDFs are generated asynchronously by the existing database queue.
+# The worker runs alongside the two servers so the claim flow completes locally.
+if [[ "${1:-}" != "--no-queue" ]]; then
+    echo -e "${GREEN}[+] Starting queue worker (certificate PDF generation)...${NC}"
+    (cd "$ROOT_DIR" && php artisan queue:work --tries=3 --timeout=120 --sleep=2 >> "$RUNTIME_DIR/queue-worker.log" 2>&1) &
+    QUEUE_PID=$!
+fi
+
 # Record PIDs of our own processes only
-echo "$LARAVEL_PID $NEXT_PID" > "$PID_FILE"
+echo "$LARAVEL_PID $NEXT_PID $QUEUE_PID" > "$PID_FILE"
 
 # 8. Wait & Poll for Services Readiness
 echo -e "${BLUE}[*] Waiting for services to become ready...${NC}"
@@ -224,12 +239,52 @@ for i in {1..15}; do
     sleep 1
 done
 
+# 9. Warm up the primary routes in the background.
+# In development Next.js compiles every route on its first request, which costs
+# several seconds per page on this machine. Requesting the main navigation routes
+# once at startup keeps the first click on each page fast. Failures are ignored:
+# this only fills the compiler cache, it never affects the app itself.
+WARMUP_ROUTES=(
+    "/"
+    "/about"
+    "/training"
+    "/gallery"
+    "/portfolio"
+    "/course-list"
+    "/contact"
+    "/certificates/verify"
+    "/admin/academy"
+    "/admin/academy/courses"
+    "/admin/academy/certificates"
+    "/admin/academy/tools"
+    "/signin"
+    "/signup"
+    "/tools"
+    "/tools/autocad"
+    "/tools/sketchup"
+    "/tools/3ds-max"
+    "/user/dashboard"
+    "/user/profile"
+    "/user/certificates"
+)
+
+warmup_routes() {
+    for route in "${WARMUP_ROUTES[@]}"; do
+        curl -s -o /dev/null --max-time 90 "http://127.0.0.1:$NEXT_PORT$route" || true
+    done
+}
+
+if [[ "${1:-}" != "--no-warmup" ]]; then
+    echo -e "${BLUE}[*] Warming up main routes in the background (first compile of each page is the slow part)...${NC}"
+    warmup_routes >/dev/null 2>&1 &
+fi
+
 echo -e "\n${GREEN}==============================================================================${NC}"
 echo -e "${GREEN}  ✓ Development environment is READY!                                        ${NC}"
 echo -e "  - ${CYAN}Frontend URL (Primary):${NC}  http://localhost:3000"
 echo -e "  - ${CYAN}Backend URL (API/CAD):${NC}   http://localhost:8000"
 echo -e "  - ${CYAN}Browser Entry Point:${NC}     Opening http://localhost:8000 redirects to Next.js"
-echo -e "  - ${CYAN}Recorded PIDs:${NC}           Laravel: $LARAVEL_PID, Next.js: $NEXT_PID"
+echo -e "  - ${CYAN}Recorded PIDs:${NC}           Laravel: $LARAVEL_PID, Next.js: $NEXT_PID, Queue: ${QUEUE_PID:-disabled}"
 echo -e "${GREEN}==============================================================================${NC}"
 echo -e "${YELLOW}Press [Ctrl+C] or run './dev.sh --stop' to stop development services.${NC}\n"
 

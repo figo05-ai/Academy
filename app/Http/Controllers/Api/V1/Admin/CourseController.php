@@ -27,20 +27,52 @@ class CourseController extends Controller
 
     /**
      * List all courses with metrics, search, filtering, and sorting.
+     *
+     * Pass `per_page` to opt into server-side pagination (with a `meta` block);
+     * without it, the response keeps the original flat `data` array shape.
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection|JsonResponse
     {
         Gate::authorize('viewAny', Course::class);
 
+        $validated = $request->validate([
+            'search' => 'nullable|string|max:191',
+            'round_status' => 'nullable|in:active,draft,closed,archived,no_rounds',
+            'sort_by' => 'nullable|in:latest,oldest,title_asc,title_desc,price_asc,price_desc',
+            'per_page' => 'nullable|integer|min:1|max:100',
+            'page' => 'nullable|integer|min:1',
+        ]);
+
         $filters = [
-            'search' => $request->query('search'),
-            'round_status' => $request->query('round_status'),
-            'sort_by' => $request->query('sort_by', 'latest'),
+            'search' => $validated['search'] ?? null,
+            'round_status' => $validated['round_status'] ?? null,
+            'sort_by' => $validated['sort_by'] ?? 'latest',
         ];
 
-        $courses = $this->courseService->listCourses($request->user(), $filters);
+        if (! isset($validated['per_page'])) {
+            $courses = $this->courseService->listCourses($request->user(), $filters);
 
-        return CourseAdminResource::collection($courses);
+            return CourseAdminResource::collection($courses);
+        }
+
+        $paginator = $this->courseService->listCoursesPaginated(
+            $request->user(),
+            $filters,
+            (int) $validated['per_page'],
+            (int) ($validated['page'] ?? 1),
+        );
+
+        return response()->json([
+            'data' => CourseAdminResource::collection($paginator->getCollection())->resolve(),
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
+            ],
+        ]);
     }
 
     /**
@@ -249,7 +281,7 @@ class CourseController extends Controller
      */
     public function catalogCompare(Request $request): JsonResponse
     {
-        Gate::authorize('viewAny', Course::class);
+        Gate::authorize('create', Course::class);
 
         $existingCourses = Course::all();
 

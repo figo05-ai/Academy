@@ -1,13 +1,18 @@
 import Link from "next/link";
-import { engineeringToolsData, ToolItem } from "@/data/tools";
+import { ToolItem } from "@/lib/tools";
+import ToolIcon from "./ToolIcon";
 
-export default function ToolCardsSection() {
+interface ToolCardsSectionProps {
+  tools: ToolItem[];
+}
+
+export default function ToolCardsSection({ tools }: ToolCardsSectionProps) {
   return (
     <section className="tools-cards-section pt-2 pb-5" dir="rtl">
       <div className="container">
         {/* Exactly Three Tool Cards in 1 Row on Desktop, 2 on Tablet, 1 on Mobile */}
         <div className="row g-4 justify-content-center">
-          {engineeringToolsData.map((tool: ToolItem, index: number) => {
+          {tools.map((tool: ToolItem, index: number) => {
             return (
               <div
                 key={tool.id}
@@ -31,53 +36,7 @@ export default function ToolCardsSection() {
                       title={`استكشف أداة ${tool.title}`}
                       aria-label={tool.title}
                     >
-                      {tool.id === "autocad" && (
-                        <svg
-                          width="28"
-                          height="28"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <polygon points="12 2 2 22 8.5 22 10.5 17 13.5 17 15.5 22 22 22 12 2" />
-                          <line x1="10.5" y1="17" x2="13.5" y2="17" />
-                        </svg>
-                      )}
-                      {tool.id === "sketchup" && (
-                        <svg
-                          width="28"
-                          height="28"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-                          <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-                          <line x1="12" y1="22.08" x2="12" y2="12" />
-                        </svg>
-                      )}
-                      {tool.id === "3dsmax" && (
-                        <svg
-                          width="28"
-                          height="28"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <rect x="2" y="7" width="20" height="14" rx="2" ry="2" />
-                          <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
-                          <line x1="12" y1="11" x2="12" y2="17" />
-                        </svg>
-                      )}
+                      <ToolIcon tool={tool} />
                     </Link>
 
                     <div className="d-flex flex-column align-items-end gap-1">
@@ -121,10 +80,10 @@ export default function ToolCardsSection() {
                   <div className="tool-features-list mb-3 text-start">
                     <span className="tool-features-title d-block mb-2">الوظائف المعتمدة:</span>
                     <ul className="list-unstyled mb-0 d-flex flex-column gap-2">
-                      {tool.features.map((feat, fIdx) => (
+                      {tool.features.slice(0, 5).map((feature, fIdx) => (
                         <li key={fIdx} className="d-flex align-items-start gap-2 tool-feature-item">
                           <i className="fas fa-check-circle tool-check-icon mt-1" aria-hidden="true"></i>
-                          <span>{feat}</span>
+                          <span>{feature.title}</span>
                         </li>
                       ))}
                     </ul>
@@ -151,6 +110,7 @@ export default function ToolCardsSection() {
                       <span className="fw-bold">استكشف الأداة</span>
                       <i className="fas fa-arrow-left tool-explore-icon" aria-hidden="true"></i>
                     </Link>
+                    {tool.downloadUrl ? (
                     <a
                       href={tool.downloadUrl}
                       download={tool.fileName}
@@ -161,6 +121,11 @@ export default function ToolCardsSection() {
                       <span className="fw-bold">{tool.ctaText}</span>
                       <span className="tool-btn-sub">({tool.fileName.endsWith('.exe') ? 'EXE' : 'RBZ'})</span>
                     </a>
+                    ) : (
+                      <Link href={tool.href} className="tool-action-btn w-100">
+                        <span className="fw-bold">عرض تفاصيل الأداة</span>
+                      </Link>
+                    )}
                   </div>
                 </article>
               </div>

@@ -56,6 +56,7 @@ class Phase02b3EndToEndAcceptanceTest extends TestCase
             'name' => 'Dr. Eslam Elshaer',
             'email' => 'supervisor@landscape.eg',
             'is_admin' => true,
+            'is_supervisor' => true,
             'is_active' => true,
         ]);
 
@@ -306,8 +307,11 @@ class Phase02b3EndToEndAcceptanceTest extends TestCase
         $pdfBytes = $disk->get($certificate->pdf_storage_path);
         $this->assertStringStartsWith('%PDF-', $pdfBytes);
 
-        // Save actual sample PDF to brain artifacts directory
-        $artifactDir = '/home/figo/.gemini/antigravity/brain/20633e55-3d55-4aa9-9d7b-88d9a75f6d65';
+        // Save the actual sample PDF to a writable temporary artifact directory.
+        $artifactDir = sys_get_temp_dir() . '/academy-certificate-artifacts';
+        if (! is_dir($artifactDir)) {
+            mkdir($artifactDir, 0777, true);
+        }
         $samplePdfPath = $artifactDir . '/sample_certificate_2026_0001.pdf';
         file_put_contents($samplePdfPath, $pdfBytes);
         $this->assertFileExists($samplePdfPath);

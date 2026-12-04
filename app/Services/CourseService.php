@@ -10,6 +10,7 @@ use App\Models\RoundEnrollment;
 use App\Models\Session;
 use App\Models\StudentProjectSubmission;
 use App\Models\User;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,35 @@ class CourseService
      * List all courses with scoped authorization, search, filters, and computed metrics.
      */
     public function listCourses(User $admin, array $filters = []): Collection
+    {
+        $courses = $this->buildCourseListQuery($admin, $filters)
+            ->get();
+
+        return $this->decorateCoursesWithMetrics($courses);
+    }
+
+    /**
+     * Paginated course listing with the same scoping, filters, and computed metrics.
+     *
+     * Pagination is opt-in so existing consumers that expect a flat "data" array
+     * (questionnaires, rounds, tests) keep working unchanged.
+     */
+    public function listCoursesPaginated(User $admin, array $filters = [], int $perPage = 9, int $page = 1): LengthAwarePaginator
+    {
+        $paginator = $this->buildCourseListQuery($admin, $filters)
+            ->paginate($perPage, ['*'], 'page', max(1, $page));
+
+        $paginator->setCollection(
+            $this->decorateCoursesWithMetrics($paginator->getCollection())
+        );
+
+        return $paginator;
+    }
+
+    /**
+     * Build the filtered, scoped, and sorted course query shared by both listings.
+     */
+    protected function buildCourseListQuery(User $admin, array $filters)
     {
         $query = Course::query();
 
@@ -62,9 +92,10 @@ class CourseService
             default => $query->orderBy('created_at', 'desc'),
         };
 
-        // Eager load relationships and aggregates
-        $courses = $query->with([
+        return $query->with([
             'assignedAdmins:id,uuid,name,email',
+            'instructors:id,uuid,slug,name',
+            'topics',
         ])
         ->withCount([
             'rounds',
@@ -74,10 +105,14 @@ class CourseService
             'rounds as archived_rounds_count' => fn ($q) => $q->where('status', 'archived'),
             'sessions as sessions_count',
             'users as legacy_students_count' => fn ($q) => $q->where('course_user.status', 'active'),
-        ])
-        ->get();
+        ]);
+    }
 
-        // Attach round enrollment counts and deletion safety metadata
+    /**
+     * Attach round enrollment counts and deletion safety metadata to each course.
+     */
+    protected function decorateCoursesWithMetrics(Collection $courses): Collection
+    {
         return $courses->map(function (Course $course) {
             $roundIds = $course->rounds()->pluck('id');
             $roundStudentsCount = RoundEnrollment::whereIn('round_id', $roundIds)
@@ -105,6 +140,8 @@ class CourseService
             'sessions' => fn ($q) => $q->orderBy('order_number'),
             'rounds.projectRequirement',
             'assignedAdmins:id,uuid,name,email',
+            'instructors:id,uuid,slug,name',
+            'topics',
             'defaultCertificateTemplate',
         ]);
 
@@ -147,13 +184,27 @@ class CourseService
                 $imagePath = $data['image_path'];
             }
 
+            $placement = $data['catalog_placement'] ?? 'general';
             $course = Course::create([
                 'title' => trim($data['title']),
                 'description' => trim($data['description']),
                 'price' => (float) $data['price'],
                 'image_path' => $imagePath,
                 'certificate_template' => $data['certificate_template'] ?? 'default',
+                'catalog_placement' => $placement,
+                'training_program' => $placement === 'training_program' ? ($data['training_program'] ?? null) : null,
+                'delivery_mode' => $data['delivery_mode'] ?? null,
+                'has_digital_content' => filter_var($data['has_digital_content'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                'is_published' => array_key_exists('is_published', $data)
+                    ? filter_var($data['is_published'], FILTER_VALIDATE_BOOLEAN)
+                    : true,
             ]);
+
+            if (array_key_exists('instructor_ids', $data) && is_array($data['instructor_ids'])) {
+                $course->instructors()->sync($data['instructor_ids']);
+            }
+
+            $this->syncTopics($course, $data['topics'] ?? []);
 
             AuditLog::record($admin, 'course_created', $course, null, [
                 'uuid' => $course->uuid,
@@ -205,8 +256,34 @@ class CourseService
             if (isset($data['certificate_template'])) {
                 $course->certificate_template = trim($data['certificate_template']);
             }
+            if (array_key_exists('catalog_placement', $data)) {
+                $course->catalog_placement = $data['catalog_placement'] ?: 'general';
+                if ($course->catalog_placement !== 'training_program') {
+                    $course->training_program = null;
+                }
+            }
+            if (array_key_exists('training_program', $data) && $course->catalog_placement === 'training_program') {
+                $course->training_program = $data['training_program'] ?: null;
+            }
+            if (array_key_exists('delivery_mode', $data)) {
+                $course->delivery_mode = $data['delivery_mode'] ?: null;
+            }
+            if (array_key_exists('has_digital_content', $data)) {
+                $course->has_digital_content = filter_var($data['has_digital_content'], FILTER_VALIDATE_BOOLEAN);
+            }
+            if (array_key_exists('is_published', $data)) {
+                $course->is_published = filter_var($data['is_published'], FILTER_VALIDATE_BOOLEAN);
+            }
 
             $course->save();
+
+            if (array_key_exists('instructor_ids', $data) && is_array($data['instructor_ids'])) {
+                $course->instructors()->sync($data['instructor_ids']);
+            }
+
+            if (array_key_exists('topics', $data)) {
+                $this->syncTopics($course, $data['topics'] ?? []);
+            }
 
             AuditLog::record($admin, 'course_updated', $course, $oldValues, [
                 'title' => $course->title,
@@ -218,6 +295,28 @@ class CourseService
 
             return $course;
         });
+    }
+
+    /**
+     * Replace the course's managed topic list.
+     */
+    protected function syncTopics(Course $course, array $topics): void
+    {
+        $course->topics()->delete();
+
+        $order = 0;
+        foreach (array_values($topics) as $topic) {
+            $title = trim((string) ($topic['title'] ?? ''));
+            if ($title === '') {
+                continue;
+            }
+
+            $course->topics()->create([
+                'title' => $title,
+                'description' => filled($topic['description'] ?? null) ? trim((string) $topic['description']) : null,
+                'display_order' => $order++,
+            ]);
+        }
     }
 
     /**

@@ -7,6 +7,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import { useFeedback } from "@/components/ui/FeedbackProvider";
+import { ErrorState, LoadingState, PageHeader, PageShell } from "@/components/ui/PagePrimitives";
 
 interface RoundDetail {
   uuid: string;
@@ -81,6 +83,7 @@ export default function RoundHubPage({
   const { roundUuid } = use(params);
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
+  const feedback = useFeedback();
 
   const [loading, setLoading] = useState(true);
   const [round, setRound] = useState<RoundDetail | null>(null);
@@ -108,11 +111,11 @@ export default function RoundHubPage({
       apiRequest<{ data: RoundDetail }>(`/v1/admin/rounds/${roundUuid}`),
       apiRequest<{ data: InvitationLinkItem[] }>(`/v1/admin/rounds/${roundUuid}/invitation-links`),
       apiRequest<{ data: EnrollmentItem[] }>(`/v1/admin/rounds/${roundUuid}/enrollments`),
-      apiRequest<{ students: CandidateStudent[] }>("/v1/admin/students"),
+      apiRequest<{ students: CandidateStudent[] }>(`/v1/admin/students?round_uuid=${roundUuid}&per_page=100`),
     ]);
 
     if (roundRes.status === 403) {
-      setErrorMsg("عفواً، ليس لديك صلاحية لإدارة هذه الدفعة (403 Forbidden).");
+      setErrorMsg("ليست لديك صلاحية إدارة هذه الدفعة. يرجى التأكد من الكورسات المسندة إلى حسابك.");
       setLoading(false);
       return;
     }
@@ -143,7 +146,7 @@ export default function RoundHubPage({
         router.push(`/signin?redirect=/admin/academy/rounds/${roundUuid}`);
       } else if (!user.is_admin) {
         setLoading(false);
-        setErrorMsg("عفواً، لا تملك صلاحية المشرف للوصول إلى إدارة الدفعة (403 Forbidden).");
+        setErrorMsg("هذه الصفحة متاحة لمشرفي الأكاديمية فقط. يرجى تسجيل الدخول بحساب لديه صلاحية الإدارة.");
       } else {
         loadData();
       }
@@ -156,7 +159,13 @@ export default function RoundHubPage({
     setMessage(null);
     let body = {};
     if (action === "reopen") {
-      const newEndDate = prompt("أدخل تاريخ الختام الجديد (YYYY-MM-DD HH:MM:SS):", new Date(Date.now() + 86400000 * 14).toISOString().slice(0, 19).replace("T", " "));
+      const newEndDate = await feedback.prompt({
+        title: "تمديد وإعادة فتح الدفعة",
+        message: "أدخل تاريخ الختام الجديد للدفعة. استخدم الصيغة: السنة-الشهر-اليوم الساعة:الدقيقة.",
+        defaultValue: new Date(Date.now() + 86400000 * 14).toISOString().slice(0, 19).replace("T", " "),
+        inputPlaceholder: "2026-12-31 18:00:00",
+        confirmLabel: "تمديد الدفعة",
+      });
       if (!newEndDate) {
         setActionLoading(false);
         return;
@@ -171,7 +180,8 @@ export default function RoundHubPage({
 
     setActionLoading(false);
     if (res.ok) {
-      setMessage({ type: "success", text: `تم تنفيذ الإجراء (${action}) بنجاح.` });
+      const actionLabel = action === "activate" ? "تفعيل الدفعة" : action === "close" ? "إغلاق الدفعة" : action === "reopen" ? "إعادة فتح الدفعة" : action === "archive" ? "أرشفة الدفعة" : "استعادة الدفعة";
+      setMessage({ type: "success", text: `تم ${actionLabel} بنجاح.` });
       loadData();
     } else {
       setMessage({ type: "danger", text: res.message || "تعذر تنفيذ الإجراء المطلوب." });
@@ -246,7 +256,14 @@ export default function RoundHubPage({
 
   // Cancel / Reactivate enrollment
   const handleCancelEnrollment = async (enrollmentUuid: string) => {
-    const reason = prompt("أدخل سبب إلغاء القيد:", "طلب الطالب إلغاء الاشتراك لظروف خاصة");
+    const reason = await feedback.prompt({
+      title: "إلغاء قيد المتدرب",
+      message: "يرجى توضيح سبب إلغاء الاشتراك ليُسجّل في سجل التدقيق.",
+      defaultValue: "طلب الطالب إلغاء الاشتراك لظروف خاصة",
+      inputPlaceholder: "سبب إلغاء القيد",
+      confirmLabel: "إلغاء القيد",
+      destructive: true,
+    });
     if (!reason) return;
 
     setActionLoading(true);
@@ -281,8 +298,7 @@ export default function RoundHubPage({
     <main className="main-wrapper" dir="rtl">
       <Header />
 
-      <section className="section_padding" style={{ backgroundColor: "var(--bg-page)", minHeight: "85vh" }}>
-        <div className="container">
+      <PageShell className="admin-round-page">
           {/* Breadcrumb Navigation */}
           <div className="mb-4">
             {round?.course?.uuid ? (
@@ -297,49 +313,28 @@ export default function RoundHubPage({
           </div>
 
           {loading ? (
-            <div className="card border-0 shadow-sm p-5 text-center rounded-4 mx-auto" style={{ maxWidth: "600px" }}>
-              <div className="spinner-border text-success mx-auto mb-3" role="status"></div>
-              <p className="text-muted small">جاري تحميل بيانات الدفعة ومحور الإدارة...</p>
-            </div>
+            <LoadingState message="جارٍ تحميل بيانات الدفعة..." />
           ) : errorMsg && !round ? (
-            <div className="card border-0 shadow-sm p-5 text-center rounded-4 mx-auto" style={{ maxWidth: "600px" }}>
-              <i className="fa-solid fa-triangle-exclamation text-danger fs-1 mb-3"></i>
-              <h4 className="fw-bold text-danger mb-2">تعذر الوصول إلى الدفعة</h4>
-              <p className="text-muted small mb-4">{errorMsg}</p>
-              <Link href="/admin/academy" className="btn_1 mx-auto">
-                العودة للوحة الإدارة
-              </Link>
-            </div>
+            <ErrorState title="تعذر الوصول إلى الدفعة" message={errorMsg} actionHref="/admin/academy" actionLabel="العودة للوحة الإدارة" />
           ) : round ? (
             <div>
-              {/* Round Hub Hero Card */}
-              <div
-                className="card border-0 shadow-sm p-4 p-md-5 rounded-4 mb-4"
-                style={{ backgroundColor: "#ffffff", border: "1px solid var(--border-color)", borderRadius: "24px" }}
-              >
-                <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-                  <div>
-                    <span
-                      className="d-inline-flex align-items-center gap-2 px-3 py-1.5 rounded-pill fw-bold mb-3"
-                      style={{ backgroundColor: "var(--bg-alt)", color: "var(--brand-action)", fontSize: "12px", border: "1px solid var(--accent-mint)" }}
-                    >
-                      الدفعة #{round.round_number} • {round.course?.title}
-                    </span>
-
-                    <h1 className="fw-black mb-2" style={{ color: "var(--brand-primary)", fontSize: "1.85rem" }}>
-                      {round.title}
-                    </h1>
-                    <p className="text-muted small mb-0">
-                      نوع التدريب: <strong>{round.type}</strong> | السعة: <strong>{round.capacity} مقعد</strong> | المسجلون: <strong className="text-success">{round.enrolled_count} طالب</strong>
-                    </p>
-                  </div>
-
-                  <div className="d-flex flex-wrap gap-2">
+              <PageHeader
+                eyebrow={`الدفعة #${round.round_number} • ${round.course?.title || "دورة تدريبية"}`}
+                eyebrowIcon="fa-solid fa-layer-group"
+                title={round.title}
+                description={`نوع التدريب: ${round.type} | السعة: ${round.capacity} مقعد | المسجلون: ${round.enrolled_count} طالب`}
+                meta={<>
+                  <span className={`badge ${round.status === "active" ? "bg-success-subtle text-success border border-success-subtle" : "bg-warning-subtle text-warning-emphasis border border-warning"}`}>
+                    {round.status === "active" ? "نشطة" : round.status === "draft" ? "مسودة" : round.status === "closed" ? "مغلقة" : "مؤرشفة"}
+                  </span>
+                  <span className="badge bg-light text-dark border">المسجلون: {round.enrolled_count}</span>
+                </>}
+                actions={<>
                     <Link
                       href={`/admin/academy/rounds/${roundUuid}/edit`}
-                      className="btn btn-outline-secondary px-3 py-2 rounded-pill small fw-bold"
+                      className="ui-btn ui-btn-secondary"
                     >
-                      <i className="fa-solid fa-pen-to-square me-1"></i> تعديل بيانات الدفعة
+                      <i className="fa-solid fa-pen-to-square" aria-hidden="true"></i> تعديل البيانات
                     </Link>
 
                     {/* Lifecycle Action Buttons */}
@@ -347,8 +342,7 @@ export default function RoundHubPage({
                       <button
                         onClick={() => handleLifecycle("activate")}
                         disabled={actionLoading}
-                        className="btn_1 px-4 py-2 small fw-bold"
-                        style={{ backgroundColor: "var(--brand-action)" }}
+                        className="ui-btn ui-btn-primary"
                       >
                         <i className="fa-solid fa-play me-1"></i> تفعيل الدفعة رسمياً
                       </button>
@@ -358,7 +352,7 @@ export default function RoundHubPage({
                       <button
                         onClick={() => handleLifecycle("close")}
                         disabled={actionLoading}
-                        className="btn btn-danger px-4 py-2 rounded-pill small fw-bold"
+                        className="ui-btn ui-btn-danger"
                       >
                         <i className="fa-solid fa-lock me-1"></i> إغلاق الدفعة
                       </button>
@@ -369,14 +363,14 @@ export default function RoundHubPage({
                         <button
                           onClick={() => handleLifecycle("reopen")}
                           disabled={actionLoading}
-                          className="btn btn-outline-primary px-3 py-2 rounded-pill small fw-bold"
+                          className="ui-btn ui-btn-secondary"
                         >
                           <i className="fa-solid fa-arrow-rotate-left me-1"></i> تمديد وإعادة فتح
                         </button>
                         <button
                           onClick={() => handleLifecycle("archive")}
                           disabled={actionLoading}
-                          className="btn btn-secondary px-3 py-2 rounded-pill small fw-bold"
+                          className="ui-btn ui-btn-secondary"
                         >
                           <i className="fa-solid fa-box-archive me-1"></i> أرشفة
                         </button>
@@ -392,9 +386,8 @@ export default function RoundHubPage({
                         <i className="fa-solid fa-trash-can-arrow-up me-1"></i> استعادة من الأرشيف
                       </button>
                     )}
-                  </div>
-                </div>
-              </div>
+                </>}
+              />
 
               {message && (
                 <div className={`alert alert-${message.type} rounded-3 text-center small mb-4`}>
@@ -678,12 +671,12 @@ export default function RoundHubPage({
                   </div>
 
                   {/* Manual Enrollment Form */}
-                  <form onSubmit={handleManualEnroll} className="d-flex gap-2">
+                  <form onSubmit={handleManualEnroll} className="d-flex flex-column flex-sm-row gap-2" style={{ maxWidth: "100%" }}>
                     <select
                       className="form-select form-select-sm"
                       value={selectedStudentUuid}
                       onChange={(e) => setSelectedStudentUuid(e.target.value)}
-                      style={{ minWidth: "220px" }}
+                      style={{ minWidth: 0, flex: "1 1 220px" }}
                     >
                       <option value="">اختر طالباً لتسجيله يدوياً...</option>
                       {candidateStudents.map((s) => (
@@ -779,8 +772,7 @@ export default function RoundHubPage({
               </div>
             </div>
           ) : null}
-        </div>
-      </section>
+      </PageShell>
 
       <Footer />
     </main>

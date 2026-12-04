@@ -6,6 +6,7 @@ use App\Models\AutocadLicense;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use App\Services\Routing\LegacyRedirectService;
 use Tests\TestCase;
 
 class AdminAutocadLicenseTest extends TestCase
@@ -150,8 +151,6 @@ class AdminAutocadLicenseTest extends TestCase
 
         $response = $this->actingAs($this->admin)->get('/admin/users');
 
-        $response->assertStatus(200);
-        $response->assertSee('ترخيص AutoCAD');
-        $response->assertSee('btn-autocad-license');
+        $response->assertRedirect(LegacyRedirectService::frontendUrl('admin/academy/users'));
     }
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { normalizeNetworkError } from "@/lib/messages";
 
 const LARAVEL_API_URL = process.env.BACKEND_INTERNAL_URL
   ? `${process.env.BACKEND_INTERNAL_URL.replace(/\/+$/, "")}/api`
@@ -33,9 +34,10 @@ export async function GET() {
       ok: true,
       user: data.user,
     });
-  } catch (error: any) {
+  } catch {
+    const normalized = normalizeNetworkError();
     return NextResponse.json(
-      { ok: false, user: null, message: error?.message || "تعذر التحقق من الجلسة." },
+      { ok: false, user: null, message: normalized.message },
       { status: 500 }
     );
   }

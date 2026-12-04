@@ -6,6 +6,7 @@ import Footer from "@/components/Footer";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
+import { PageHeader, PageShell } from "@/components/ui/PagePrimitives";
 import { useAuth } from "@/lib/auth-context";
 
 interface ProjectFile {
@@ -147,7 +148,7 @@ export default function AdminProjectReviewPage({
       if (!user) {
         router.push("/signin");
       } else if (!user.is_admin) {
-        setErrorMsg("عذراً، هذه الصفحة مخصصة للمشرفين فقط (403 Forbidden).");
+        setErrorMsg("هذه الصفحة مخصصة لمشرفي الأكاديمية فقط. يرجى تسجيل الدخول بحساب لديه الصلاحية.");
         setLoading(false);
       } else {
         fetchSubmission();
@@ -263,32 +264,33 @@ export default function AdminProjectReviewPage({
   const isPending = ["submitted", "resubmitted", "under_review"].includes(submission.status);
 
   return (
-    <main className="main-wrapper" dir="rtl" style={{ backgroundColor: "var(--bg-page)", minHeight: "100vh" }}>
+    <main className="main-wrapper" dir="rtl">
       <Header />
 
-      <div className="container py-4 py-lg-5">
-        {/* Navigation Breadcrumb */}
-        <div className="d-flex align-items-center gap-2 mb-4 text-muted small">
-          <Link href="/admin/academy" className="text-decoration-none text-muted">
-            إدارة الأكاديمية
-          </Link>
-          <i className="fa-solid fa-chevron-left fs-xs"></i>
-          <Link href={`/admin/academy/rounds/${roundUuid}/projects`} className="text-decoration-none text-muted">
-            مشاريع الدفعة #{submission.round?.round_number}
-          </Link>
-          <i className="fa-solid fa-chevron-left fs-xs"></i>
-          <span className="text-dark fw-bold">مراجعة: {submission.student.name}</span>
-        </div>
+      <PageShell className="admin-project-review-page">
+        <PageHeader
+          eyebrow={`الدفعة #${submission.round?.round_number || "الحالية"} • ${submission.round?.course?.title || "دورة تدريبية"}`}
+          eyebrowIcon="fa-solid fa-laptop-code"
+          title={latest?.project_title || "مشروع تخرج"}
+          description={`مراجعة مشروع الطالب ${submission.student.name} واعتماده أو طلب التعديلات.`}
+          meta={<>
+            <span className={`badge ${submission.status === "approved" ? "bg-success-subtle text-success border border-success-subtle" : submission.status === "rejected" ? "bg-danger-subtle text-danger border border-danger-subtle" : "bg-info-subtle text-info border border-info"}`}>
+              {submission.status === "approved" ? "معتمد ومقبول" : submission.status === "rejected" ? "مطلوب تعديلات" : "قيد المراجعة"}
+            </span>
+            <span className="badge bg-light text-dark border" dir="ltr">{submission.student.email}</span>
+          </>}
+          actions={<Link href={`/admin/academy/rounds/${roundUuid}/projects`} className="ui-btn ui-btn-secondary"><i className="fa-solid fa-arrow-right" aria-hidden="true" /> العودة للمشاريع</Link>}
+        />
 
         {errorMsg && (
-          <div className="alert alert-danger rounded-4 p-3 mb-4 d-flex align-items-center gap-2">
-            <i className="fa-solid fa-circle-exclamation fs-5"></i>
+          <div className="alert alert-danger rounded-3 p-3 mb-4 d-flex align-items-center gap-2" role="alert">
+            <i className="fa-solid fa-circle-exclamation fs-5" aria-hidden="true"></i>
             <div>{errorMsg}</div>
           </div>
         )}
         {successMsg && (
-          <div className="alert alert-success rounded-4 p-3 mb-4 d-flex align-items-center gap-2">
-            <i className="fa-solid fa-circle-check fs-5"></i>
+          <div className="alert alert-success rounded-3 p-3 mb-4 d-flex align-items-center gap-2" role="status">
+            <i className="fa-solid fa-circle-check fs-5" aria-hidden="true"></i>
             <div>{successMsg}</div>
           </div>
         )}
@@ -703,7 +705,7 @@ export default function AdminProjectReviewPage({
             </div>
           </div>
         )}
-      </div>
+      </PageShell>
 
       {/* Lightbox Modal */}
       {previewFile && (

@@ -3,6 +3,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use App\Services\Routing\LegacyRedirectService;
 use Laravel\Sanctum\PersonalAccessToken;
 use Tests\TestCase;
 
@@ -66,7 +67,7 @@ class SketchupAuthTest extends TestCase
         $payload=['device_code'=>$pair['device_code'],'verifier'=>$verifier];
         $this->postJson($this->base.'/auth/exchange',$payload)->assertStatus(202);
         $user=$this->member();
-        $this->actingAs($user)->get('https://localhost/sketchup/authorize?code='.$pair['user_code'])->assertOk()->assertSee($pair['user_code']);
+        $this->actingAs($user)->get('https://localhost/sketchup/authorize?code='.$pair['user_code'])->assertRedirect(LegacyRedirectService::frontendUrl('sketchup/authorize', ['code' => $pair['user_code']]));
         $this->post('https://localhost/sketchup/authorize',['code'=>$pair['user_code']])->assertOk();
         $this->post('https://localhost/sketchup/authorize',['code'=>$pair['user_code']])->assertStatus(410);
         $this->postJson($this->base.'/auth/exchange',['device_code'=>$pair['device_code'],'verifier'=>str_repeat('a',64)])->assertStatus(400);
@@ -107,7 +108,7 @@ class SketchupAuthTest extends TestCase
         $user->maxtreeLicense()->create(['is_active'=>true]);
         $url='https://localhost/admin/users/'.$user->id.'/sketchup-license';
         $this->actingAs($admin)->putJson($url,['is_active'=>true,'expires_at'=>now()->addDay()->toIso8601String()])->assertOk();
-        $this->get($url.'/edit')->assertOk()->assertSee('SketchUp');
+        $this->get($url.'/edit')->assertRedirect(LegacyRedirectService::frontendUrl('admin/academy/users'));
         $this->assertTrue($user->sketchupLicense()->first()->is_active);
         $this->putJson($url,['is_active'=>false])->assertOk();
         $this->assertFalse($user->sketchupLicense()->first()->is_active);

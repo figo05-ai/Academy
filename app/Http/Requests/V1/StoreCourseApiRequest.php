@@ -19,6 +19,16 @@ class StoreCourseApiRequest extends FormRequest
             'price' => 'required|numeric|min:0',
             'image' => 'nullable|image|mimes:jpg,jpeg,webp,png|max:4096',
             'certificate_template' => 'nullable|string|max:255',
+            'catalog_placement' => 'nullable|in:general,training_program',
+            'training_program' => 'required_if:catalog_placement,training_program|nullable|in:landscape_design,technical_office_diploma,irrigation',
+            'delivery_mode' => 'nullable|in:live,offline,recorded,hybrid',
+            'has_digital_content' => 'nullable|boolean',
+            'is_published' => 'nullable|boolean',
+            'instructor_ids' => 'nullable|array',
+            'instructor_ids.*' => 'integer|exists:instructors,id',
+            'topics' => 'nullable|array',
+            'topics.*.title' => 'required|string|max:255',
+            'topics.*.description' => 'nullable|string',
         ];
     }
 
@@ -34,6 +44,12 @@ class StoreCourseApiRequest extends FormRequest
             'image.image' => 'يجب أن يكون الملف المرفوع صورة صحيحة.',
             'image.mimes' => 'صيغ الصور المدعومة هي: jpg, jpeg, webp, png.',
             'image.max' => 'الحد الأقصى لحجم الصورة هو 4 ميجابايت.',
+            'catalog_placement.in' => 'مكان ظهور الكورس المحدد غير صالح.',
+            'training_program.required_if' => 'يجب اختيار برنامج التدريب عند تحديد الكورس ضمن برامج التدريب.',
+            'training_program.in' => 'برنامج التدريب المختار غير صالح.',
+            'delivery_mode.in' => 'نظام التقديم المختار غير صالح.',
+            'instructor_ids.array' => 'تنسيق قائمة المدربين غير صالح.',
+            'instructor_ids.*.exists' => 'أحد المدربين المحددين غير موجود.',
         ];
     }
 }

@@ -54,6 +54,7 @@ class CertificateManagementTest extends TestCase
         $this->supervisor = User::factory()->create([
             'name' => 'Supervisor User',
             'is_admin' => true,
+            'is_supervisor' => true,
             'is_active' => true,
         ]);
 
@@ -1409,5 +1410,118 @@ class CertificateManagementTest extends TestCase
         $this->assertArrayNotHasKey('user_id', $firstItem);
         $this->assertArrayNotHasKey('course_id', $firstItem);
         $this->assertArrayNotHasKey('round_id', $firstItem);
+    }
+
+    /**
+     * Pagination, dataset-wide search, round filtering and course scoping must
+     * all work together without exposing internal numeric identifiers.
+     */
+    public function test_admin_certificate_pagination_search_filtering_and_course_scoping(): void
+    {
+        $roundB = Round::create([
+            'course_id' => $this->courseB->id,
+            'round_number' => 1,
+            'title' => 'Round 1 - Rendering',
+            'status' => 'active',
+            'type' => 'online',
+            'capacity' => 30,
+            'is_project_required' => false,
+            'start_date' => Carbon::now('Africa/Cairo')->subDays(20),
+            'end_date' => Carbon::now('Africa/Cairo')->addDays(10),
+            'created_by_admin_id' => $this->supervisor->id,
+        ]);
+
+        $issueBase = Carbon::now('Africa/Cairo')->subDay();
+
+        for ($i = 1; $i <= 12; $i++) {
+            $seq = Certificate::generateNextCertificateNumber(2026);
+            Certificate::create([
+                'user_id' => $this->student1->id,
+                'round_id' => $this->roundA->id,
+                'course_id' => $this->courseA->id,
+                'certificate_number' => $seq['certificate_number'],
+                'numeric_sequence' => $seq['numeric_sequence'],
+                'student_name_arabic' => 'طالب '.$i,
+                'student_name_english' => sprintf('Student Alpha %02d', $i),
+                'course_title' => $this->courseA->title,
+                'round_title' => $this->roundA->title,
+                'issue_date' => $issueBase->copy()->addMinutes($i),
+                'is_active' => true,
+            ]);
+        }
+
+        for ($i = 1; $i <= 3; $i++) {
+            $seq = Certificate::generateNextCertificateNumber(2026);
+            Certificate::create([
+                'user_id' => $this->student2->id,
+                'round_id' => $roundB->id,
+                'course_id' => $this->courseB->id,
+                'certificate_number' => $seq['certificate_number'],
+                'numeric_sequence' => $seq['numeric_sequence'],
+                'student_name_arabic' => 'طالب ب'.$i,
+                'student_name_english' => sprintf('Student Beta %02d', $i),
+                'course_title' => $this->courseB->title,
+                'round_title' => $roundB->title,
+                'issue_date' => $issueBase->copy()->addMinutes(20 + $i),
+                'is_active' => true,
+            ]);
+        }
+
+        $pageOne = $this->actingAs($this->supervisor, 'sanctum')
+            ->getJson('/api/v1/admin/certificates?per_page=10&page=1');
+
+        $pageOne->assertOk()
+            ->assertJsonPath('meta.total', 15)
+            ->assertJsonPath('meta.current_page', 1)
+            ->assertJsonPath('meta.last_page', 2)
+            ->assertJsonPath('meta.per_page', 10)
+            ->assertJsonCount(10, 'data');
+
+        $this->assertArrayHasKey('uuid', $pageOne->json('data.0'));
+        $this->assertArrayNotHasKey('id', $pageOne->json('data.0'));
+        $this->assertArrayNotHasKey('user_id', $pageOne->json('data.0'));
+        $this->assertArrayNotHasKey('course_id', $pageOne->json('data.0'));
+        $this->assertArrayNotHasKey('round_id', $pageOne->json('data.0'));
+
+        // A ten-row page must stay small; this guards against the Phase 07
+        // regression where the endpoint returned every certificate at once.
+        $this->assertLessThan(50_000, strlen($pageOne->getContent()));
+
+        $pageTwo = $this->actingAs($this->supervisor, 'sanctum')
+            ->getJson('/api/v1/admin/certificates?per_page=10&page=2');
+
+        $pageTwo->assertOk()
+            ->assertJsonPath('meta.current_page', 2)
+            ->assertJsonCount(5, 'data');
+
+        // "Student Alpha 01" is the oldest record and lives on page 2. Search
+        // must match the whole dataset, not just the requested page.
+        $search = $this->actingAs($this->supervisor, 'sanctum')
+            ->getJson('/api/v1/admin/certificates?per_page=10&page=1&search=Student Alpha 01');
+
+        $search->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.student_name_english', 'Student Alpha 01');
+
+        // Round filtering is applied before pagination.
+        $filtered = $this->actingAs($this->supervisor, 'sanctum')
+            ->getJson('/api/v1/admin/certificates?per_page=10&page=1&round_uuid='.$roundB->uuid);
+
+        $filtered->assertOk()
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonCount(3, 'data');
+
+        // Course admins only see certificates from assigned courses.
+        $adminA = $this->actingAs($this->courseAdminA, 'sanctum')
+            ->getJson('/api/v1/admin/certificates?per_page=100&page=1');
+        $adminA->assertOk()
+            ->assertJsonPath('meta.total', 12)
+            ->assertJsonPath('data.0.course.uuid', $this->courseA->uuid);
+
+        $adminB = $this->actingAs($this->courseAdminB, 'sanctum')
+            ->getJson('/api/v1/admin/certificates?per_page=100&page=1');
+        $adminB->assertOk()
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('data.0.course.uuid', $this->courseB->uuid);
     }
 }

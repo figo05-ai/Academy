@@ -14,13 +14,11 @@ use Illuminate\Routing\Controller;
 class AdminUserController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * Display a listing of the resource (Redirects to Next.js).
      */
-    public function index(Request $request, UserService $UserService)
+    public function index(Request $request)
     {
-        $data = $UserService->UserIndex($request->all());
-
-        return view('Admin.users.index', $data);
+        return redirect()->away(\App\Services\Routing\LegacyRedirectService::frontendUrl('admin/academy/users'));
     }
 
     /**

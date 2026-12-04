@@ -18,6 +18,7 @@ function SignInForm() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,79 +46,181 @@ function SignInForm() {
       <Header />
       <Breadcrumb title="تسجيل الدخول" items={[{ label: "الحساب" }]} />
 
-      <section className="section_padding" style={{ backgroundColor: "var(--bg-page)", minHeight: "75vh" }}>
-        <div className="container">
-          <div className="row justify-content-center">
-            <div className="col-lg-5 col-md-8">
-              <div
-                className="card p-4 p-md-5 border-0 shadow-sm"
-                style={{ borderRadius: "24px", backgroundColor: "#ffffff", border: "1px solid var(--border-color)" }}
-              >
-                <div className="text-center mb-4">
-                  <span
-                    className="d-inline-flex align-items-center gap-2 px-3 py-1.5 rounded-pill fw-bold mb-3"
-                    style={{ backgroundColor: "var(--bg-alt)", color: "var(--brand-action)", fontSize: "12px", border: "1px solid var(--accent-mint)" }}
-                  >
-                    أكاديمية المكتب الفني للاندسكيب
+      <section className="signin-section">
+        <span className="signin-glow signin-glow-a" aria-hidden="true"></span>
+        <span className="signin-glow signin-glow-b" aria-hidden="true"></span>
+
+        <div className="container position-relative">
+          <div className="signin-shell">
+            <aside className="signin-brand-panel">
+              <span className="signin-brand-ring signin-brand-ring-a" aria-hidden="true"></span>
+              <span className="signin-brand-ring signin-brand-ring-b" aria-hidden="true"></span>
+
+              <div className="signin-brand-inner">
+                <div className="signin-brand-logo">
+                  <span className="signin-brand-logo-badge">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/images/logo.webp"
+                      alt="شعار المكتب الفني لأعمال اللاندسكيب"
+                      width={46}
+                      height={46}
+                      loading="lazy"
+                    />
                   </span>
-                  <h3 className="fw-black mb-1" style={{ color: "var(--brand-primary)" }}>
-                    مرحباً بعودتك
-                  </h3>
-                  <p className="text-muted small mb-0">سجّل دخولك لمتابعة دفعاتك والكورسات والشهادات</p>
+                  <div className="signin-brand-logo-text">
+                    <strong>أكاديمية المكتب الفني</strong>
+                    <span>لأعمال اللاندسكيب</span>
+                  </div>
                 </div>
 
-                {errorMsg && (
-                  <div className="alert alert-danger rounded-3 text-center small mb-4">
-                    <i className="fa-solid fa-triangle-exclamation me-1"></i> {errorMsg}
-                  </div>
-                )}
+                <h2 className="signin-brand-title">مرحباً بعودتك</h2>
+                <p className="signin-brand-text">
+                  سجّل دخولك لمتابعة محاضراتك، تسليم مشاريعك، والوصول إلى شهاداتك المعتمدة من مكان واحد.
+                </p>
 
-                <form onSubmit={handleLogin}>
-                  <div className="mb-3">
-                    <label className="form-label small fw-bold">البريد الإلكتروني *</label>
+                <ul className="signin-benefits">
+                  <li>
+                    <span className="signin-benefit-icon">
+                      <i className="fa-solid fa-graduation-cap" aria-hidden="true"></i>
+                    </span>
+                    <div>
+                      <strong>متابعة الكورسات</strong>
+                      <span>دروسك وموادك التدريبية في مكان واحد</span>
+                    </div>
+                  </li>
+                  <li>
+                    <span className="signin-benefit-icon">
+                      <i className="fa-solid fa-file-signature" aria-hidden="true"></i>
+                    </span>
+                    <div>
+                      <strong>تسليم المشاريع</strong>
+                      <span>ارفع مشاريع التخرج وتابع مراجعة المشرف</span>
+                    </div>
+                  </li>
+                  <li>
+                    <span className="signin-benefit-icon">
+                      <i className="fa-solid fa-award" aria-hidden="true"></i>
+                    </span>
+                    <div>
+                      <strong>الشهادات المعتمدة</strong>
+                      <span>حمّل شهاداتك برقم تحقق دولي</span>
+                    </div>
+                  </li>
+                </ul>
+
+                <div className="signin-brand-footer">
+                  <i className="fa-solid fa-headset" aria-hidden="true"></i>
+                  <span>تحتاج مساعدة في الدخول؟</span>
+                  <Link href="/contact">تواصل مع الدعم</Link>
+                </div>
+              </div>
+            </aside>
+
+            <div className="signin-form-panel">
+              <div className="signin-form-head">
+                <span className="signin-eyebrow">
+                  <i className="fa-solid fa-shield-halved" aria-hidden="true"></i>
+                  دخول آمن للمتدربين والمشرفين
+                </span>
+                <h1>تسجيل الدخول</h1>
+                <p>أدخل بيانات حسابك للوصول إلى لوحة المتابعة الخاصة بك.</p>
+              </div>
+
+              {errorMsg && (
+                <div className="alert alert-danger signin-alert" role="alert">
+                  <i className="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                  <span>{errorMsg}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleLogin} className="signin-form">
+                <div className="signin-field">
+                  <label className="form-label" htmlFor="signin-email">
+                    البريد الإلكتروني <span className="text-danger">*</span>
+                  </label>
+                  <div className="signin-input-wrap">
+                    <i className="fa-regular fa-envelope signin-input-icon" aria-hidden="true"></i>
                     <input
+                      id="signin-email"
                       type="email"
                       required
-                      className="form-control"
+                      className="form-control signin-input"
                       placeholder="name@example.com"
+                      autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                     />
                   </div>
+                </div>
 
-                  <div className="mb-4">
-                    <label className="form-label small fw-bold">كلمة المرور *</label>
+                <div className="signin-field">
+                  <div className="signin-label-row">
+                    <label className="form-label" htmlFor="signin-password">
+                      كلمة المرور <span className="text-danger">*</span>
+                    </label>
+                    <Link href="/forgot-password" className="signin-inline-link">
+                      نسيت كلمة المرور؟
+                    </Link>
+                  </div>
+                  <div className="signin-input-wrap">
+                    <i className="fa-solid fa-lock signin-input-icon" aria-hidden="true"></i>
                     <input
-                      type="password"
+                      id="signin-password"
+                      type={showPassword ? "text" : "password"}
                       required
-                      className="form-control"
+                      className="form-control signin-input signin-input-password"
                       placeholder="••••••••"
+                      autoComplete="current-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                     />
+                    <button
+                      type="button"
+                      className="signin-password-toggle"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                      aria-pressed={showPassword}
+                    >
+                      <i className={`fa-regular ${showPassword ? "fa-eye-slash" : "fa-eye"}`} aria-hidden="true"></i>
+                    </button>
                   </div>
+                </div>
 
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="btn_1 w-100 text-center mb-4 py-2.5 fw-bold"
-                    style={{ backgroundColor: "var(--brand-action)" }}
-                  >
-                    {loading ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-2" role="status"></span>
-                        جاري التحقق...
-                      </>
-                    ) : (
-                      "تسجيل الدخول"
-                    )}
-                  </button>
+                <button type="submit" disabled={loading} className="btn_1 signin-submit">
+                  {loading ? (
+                    <>
+                      <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                      <span>جاري التحقق...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>تسجيل الدخول</span>
+                      <i className="fa-solid fa-arrow-left" aria-hidden="true"></i>
+                    </>
+                  )}
+                </button>
+              </form>
 
-                  <p className="text-center text-muted small mb-0">
-                    ليس لديك حساب؟ <Link href="/signup" className="fw-bold text-success">إنشاء حساب جديد</Link>
-                  </p>
-                </form>
+              <div className="signin-divider">
+                <span>ليس لديك حساب؟</span>
               </div>
+
+              <Link href="/signup" className="signin-signup-card">
+                <span className="signin-signup-icon">
+                  <i className="fa-solid fa-user-plus" aria-hidden="true"></i>
+                </span>
+                <span className="signin-signup-text">
+                  <strong>إنشاء حساب متدرب جديد</strong>
+                  <span>انضم إلى الأكاديمية وابدأ رحلتك التدريبية</span>
+                </span>
+                <i className="fa-solid fa-chevron-left signin-signup-arrow" aria-hidden="true"></i>
+              </Link>
+
+              <Link href="/" className="signin-back-home">
+                <i className="fa-solid fa-house" aria-hidden="true"></i>
+                العودة إلى الرئيسية
+              </Link>
             </div>
           </div>
         </div>
