@@ -175,7 +175,7 @@ jobs:
     outputs:
       image: ${{ steps.publish.outputs.image }}
     env:
-      IMAGE_NAME: ghcr.io/figo05-ai/academy-next
+      IMAGE_NAME: ghcr.io/figo05-ai/academy
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -187,7 +187,7 @@ jobs:
             --file docker/next/Dockerfile \
             --build-arg BACKEND_INTERNAL_URL=http://academy_api_release:8080 \
             --tag academy-next:ci \
-            --tag "$IMAGE_NAME:sha-$GITHUB_SHA" \
+            --tag "$IMAGE_NAME:next-sha-$GITHUB_SHA" \
             templet
       - name: Scan Next.js image
         uses: aquasecurity/trivy-action@v0.36.0
@@ -207,7 +207,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE_NAME:sha-$GITHUB_SHA" > "$RUNNER_TEMP/next-push.txt"
+          docker push "$IMAGE_NAME:next-sha-$GITHUB_SHA" > "$RUNNER_TEMP/next-push.txt"
           DIGEST="$(sed -nE 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' "$RUNNER_TEMP/next-push.txt" | tail -1)"
           [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo 'Next.js image digest missing'; exit 1; }
           echo "image=$IMAGE_NAME@$DIGEST" >> "$GITHUB_OUTPUT"
@@ -238,7 +238,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           [[ "$DEPLOY_PHP_IMAGE" =~ ^ghcr\.io/figo05-ai/academy@sha256:[0-9a-f]{64}$ ]]
-          [[ "$DEPLOY_NEXT_IMAGE" =~ ^ghcr\.io/figo05-ai/academy-next@sha256:[0-9a-f]{64}$ ]]
+          [[ "$DEPLOY_NEXT_IMAGE" =~ ^ghcr\.io/figo05-ai/academy@sha256:[0-9a-f]{64}$ ]]
           : "${CONTABO_HOST:?Missing CONTABO_HOST}"
           : "${CONTABO_USERNAME:?Missing CONTABO_USERNAME}"
           : "${CONTABO_SSH_KEY:?Missing CONTABO_SSH_KEY}"
