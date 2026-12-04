@@ -30,7 +30,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up PHP 8.3
+      - name: Set up PHP 8.5
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
@@ -60,6 +60,15 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
+
+      - name: Install PDF testing dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils
+
+          command -v pdftoppm
+          command -v pdftotext
+          command -v pdfinfo
 
       - name: Run Laravel tests
         run: php artisan test
