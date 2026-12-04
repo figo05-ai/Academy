@@ -18,9 +18,11 @@ concurrency:
 
 jobs:
   php-quality:
-    name: PHP 8.3 / Tests / Dependency Audit
+    name: PHP 8.5 / Tests / Dependency Audit
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      APP_ENV: testing
 
     steps:
       - name: Checkout source
@@ -28,7 +30,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up PHP 8.3
+      - name: Set up PHP 8.5
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.5'
@@ -39,13 +41,14 @@ jobs:
       - name: Validate Composer manifests
         run: composer validate --strict
 
+      - name: Configure non-production CI environment
+        run: cp .env.example .env
+
       - name: Install PHP dependencies
         run: composer install --prefer-dist --no-interaction --no-progress
 
-      - name: Configure testing environment
-        run: |
-          cp .env.example .env
-          php artisan key:generate --force
+      - name: Generate CI application key
+        run: php artisan key:generate --force
 
       - name: Set up Node.js 22 for PHP tests
         uses: actions/setup-node@v4
@@ -57,6 +60,18 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
+
+      - name: Install PDF testing dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            poppler-utils python3-pyzbar python3-pil
+
+          command -v pdftoppm
+          command -v pdftotext
+          command -v pdfinfo
+
+          python3 -c "from pyzbar.pyzbar import decode; from PIL import Image; print('QR dependencies: OK')"
 
       - name: Run Laravel tests
         run: php artisan test
