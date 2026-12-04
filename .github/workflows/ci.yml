@@ -64,11 +64,14 @@ jobs:
       - name: Install PDF testing dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends poppler-utils
+          sudo apt-get install -y --no-install-recommends \
+            poppler-utils python3-pyzbar python3-pil
 
           command -v pdftoppm
           command -v pdftotext
           command -v pdfinfo
+
+          python3 -c "from pyzbar.pyzbar import decode; from PIL import Image; print('QR dependencies: OK')"
 
       - name: Run Laravel tests
         run: php artisan test
