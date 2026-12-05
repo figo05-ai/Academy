@@ -1,12 +1,10 @@
-name: Academy CI/CD
+name: Academy CI/CD (Laravel + Next.js)
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -23,13 +21,11 @@ jobs:
     timeout-minutes: 25
     env:
       APP_ENV: testing
-
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-
       - name: Set up PHP 8.5
         uses: shivammathur/setup-php@v2
         with:
@@ -37,77 +33,79 @@ jobs:
           extensions: mbstring, xml, pdo_sqlite, sqlite3, pdo_mysql, bcmath, intl, gd, zip
           tools: composer:v2
           coverage: none
-
       - name: Install PDF inspection tools
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends poppler-utils python3-pil python3-pyzbar
-
       - name: Validate Composer manifests
         run: composer validate --strict
-
       - name: Install PHP dependencies
         run: composer install --prefer-dist --no-interaction --no-progress
-
       - name: Configure testing environment
         run: |
           cp .env.example .env
           php artisan key:generate --force
-
       - name: Set up Node.js 22 for PHP tests
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
-
-      - name: Build frontend assets for PHP tests
+      - name: Build Vite assets for PHP tests
         run: |
           npm ci --no-audit --no-fund
           npm run build
-
       - name: Run Laravel tests
         run: php artisan test
-
       - name: Audit production PHP dependencies
         run: composer audit --locked --no-dev --format=summary
 
-  frontend:
-    name: Frontend Build / Dependency Audit
+  frontend-quality:
+    name: Vite + Next.js 16 / TypeScript / Dependency Audits
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-
+    timeout-minutes: 25
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
-
-      - name: Install frontend dependencies
-        run: npm ci
-
-      - name: Audit frontend dependencies
-        run: npm audit --audit-level=high
-
-      - name: Build frontend assets
+          cache-dependency-path: |
+            package-lock.json
+            templet/package-lock.json
+      - name: Audit Vite dependencies
+        run: |
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=high
+          npm run build
+      - name: Install and audit Next.js dependencies
+        working-directory: templet
+        run: |
+          npm ci --no-audit --no-fund
+          npm audit --omit=dev --audit-level=high
+      - name: Build Next.js for production
+        working-directory: templet
+        env:
+          BACKEND_INTERNAL_URL: http://academy_api_release:8080
+          LARAVEL_API_URL: http://academy_api_release:8080/api
+          NEXT_TELEMETRY_DISABLED: '1'
         run: npm run build
+      - name: Type-check Next.js (build may skip TS errors)
+        working-directory: templet
+        run: ./node_modules/.bin/tsc --noEmit
 
   repository-security:
     name: Trivy Repository Security Scan
     runs-on: ubuntu-latest
     timeout-minutes: 20
-
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-
       - name: Scan dependencies, secrets, and configuration
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -119,14 +117,11 @@ jobs:
           format: table
           exit-code: '1'
 
-  docker-image:
-    name: Docker Image Build / Security Scan / GHCR Publish
+  docker-php:
+    name: Laravel Image / Security Scan / GHCR
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    needs:
-      - php-quality
-      - frontend
-      - repository-security
+    timeout-minutes: 50
+    needs: [php-quality, frontend-quality, repository-security]
     permissions:
       contents: read
       packages: write
@@ -134,54 +129,95 @@ jobs:
       image: ${{ steps.publish.outputs.image }}
     env:
       IMAGE_NAME: ghcr.io/figo05-ai/academy
-
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
         with:
           persist-credentials: false
-
-      - name: Build application image
+      - name: Build PHP-FPM image
         run: |
           docker build --pull \
             --file docker/app/Dockerfile \
-            --tag academy-app:ci \
-            --tag "$IMAGE_NAME:sha-$GITHUB_SHA" \
-            .
-
-      - name: Scan application image
+            --tag academy-php:ci \
+            --tag "$IMAGE_NAME:sha-$GITHUB_SHA" .
+      - name: Scan PHP image
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
-          image-ref: academy-app:ci
+          image-ref: academy-php:ci
           scanners: vuln,secret,misconfig
           severity: HIGH,CRITICAL
           ignore-unfixed: false
           format: table
           exit-code: '1'
-
-      - name: Publish image and capture its immutable digest
+      - name: Publish immutable PHP image
         id: publish
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GHCR_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \
-            --username "$GITHUB_ACTOR" \
-            --password-stdin
-          PUSH_OUTPUT="$(docker push "$IMAGE_NAME:sha-$GITHUB_SHA")"
-          DIGEST="$(printf '%s\n' "$PUSH_OUTPUT" | sed -nE 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' | tail -1)"
-          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo 'No image digest returned from docker push'; exit 1; }
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE_NAME:sha-$GITHUB_SHA" > "$RUNNER_TEMP/php-push.txt"
+          DIGEST="$(sed -nE 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' "$RUNNER_TEMP/php-push.txt" | tail -1)"
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo 'PHP image digest missing'; exit 1; }
           echo "image=$IMAGE_NAME@$DIGEST" >> "$GITHUB_OUTPUT"
-          printf 'Published verified image digest: %s@%s\n' "$IMAGE_NAME" "$DIGEST"
+          echo "Published Laravel image by immutable digest."
+
+  docker-next:
+    name: Next.js Image / Security Scan / GHCR
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    needs: [php-quality, frontend-quality, repository-security]
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
+    env:
+      IMAGE_NAME: ghcr.io/figo05-ai/academy
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build Next.js standalone image with production rewrite
+        run: |
+          docker build --pull \
+            --file docker/next/Dockerfile \
+            --build-arg BACKEND_INTERNAL_URL=http://academy_api_release:8080 \
+            --tag academy-next:ci \
+            --tag "$IMAGE_NAME:next-sha-$GITHUB_SHA" \
+            templet
+      - name: Scan Next.js image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: academy-next:ci
+          scanners: vuln,secret,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          format: table
+          exit-code: '1'
+      - name: Publish immutable Next.js image
+        id: publish
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE_NAME:next-sha-$GITHUB_SHA" > "$RUNNER_TEMP/next-push.txt"
+          DIGEST="$(sed -nE 's/.*digest: (sha256:[0-9a-f]{64}).*/\1/p' "$RUNNER_TEMP/next-push.txt" | tail -1)"
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo 'Next.js image digest missing'; exit 1; }
+          echo "image=$IMAGE_NAME@$DIGEST" >> "$GITHUB_OUTPUT"
+          echo "Published Next.js image by immutable digest."
 
   deploy-production:
-    name: Deploy to Contabo Production
+    name: Deploy Laravel + Next.js to Contabo
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs:
-      - docker-image
+    needs: [docker-php, docker-next]
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CONTABO_DEPLOY_ENABLED == 'true' }}
     permissions:
       contents: read
@@ -190,23 +226,23 @@ jobs:
       group: academy-contabo-production
       cancel-in-progress: false
     env:
-      DEPLOY_IMAGE: ${{ needs.docker-image.outputs.image }}
+      DEPLOY_PHP_IMAGE: ${{ needs.docker-php.outputs.image }}
+      DEPLOY_NEXT_IMAGE: ${{ needs.docker-next.outputs.image }}
       CONTABO_HOST: ${{ secrets.CONTABO_HOST }}
       CONTABO_USERNAME: ${{ secrets.CONTABO_USERNAME }}
       CONTABO_SSH_PORT: ${{ secrets.CONTABO_SSH_PORT }}
       CONTABO_SSH_KEY: ${{ secrets.CONTABO_SSH_KEY }}
       CONTABO_KNOWN_HOSTS: ${{ secrets.CONTABO_KNOWN_HOSTS }}
-
     steps:
-      - name: Validate Contabo deployment secrets
+      - name: Validate immutable images and SSH settings
         run: |
           set -Eeuo pipefail
-          : "${CONTABO_HOST:?Missing CONTABO_HOST repository secret}"
-          : "${CONTABO_USERNAME:?Missing CONTABO_USERNAME repository secret}"
-          : "${CONTABO_SSH_KEY:?Missing CONTABO_SSH_KEY repository secret}"
-          : "${CONTABO_KNOWN_HOSTS:?Missing CONTABO_KNOWN_HOSTS repository secret}"
-          echo "Contabo deployment settings are present."
-
+          [[ "$DEPLOY_PHP_IMAGE" =~ ^ghcr\.io/figo05-ai/academy@sha256:[0-9a-f]{64}$ ]]
+          [[ "$DEPLOY_NEXT_IMAGE" =~ ^ghcr\.io/figo05-ai/academy@sha256:[0-9a-f]{64}$ ]]
+          : "${CONTABO_HOST:?Missing CONTABO_HOST}"
+          : "${CONTABO_USERNAME:?Missing CONTABO_USERNAME}"
+          : "${CONTABO_SSH_KEY:?Missing CONTABO_SSH_KEY}"
+          : "${CONTABO_KNOWN_HOSTS:?Missing CONTABO_KNOWN_HOSTS}"
       - name: Configure pinned SSH identity
         run: |
           set -Eeuo pipefail
@@ -218,18 +254,25 @@ jobs:
           chmod 0600 "$HOME/.ssh/known_hosts"
           ssh-keygen -y -f "$KEY_FILE" >/dev/null
           echo "ACADEMY_DEPLOY_KEY=$KEY_FILE" >> "$GITHUB_ENV"
-
-      - name: Deploy immutable image and verify production
+      - name: Deploy both images with rollback; never run schema migrations automatically
         env:
           GHCR_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
           PORT="${CONTABO_SSH_PORT:-22}"
-          IMAGE="$DEPLOY_IMAGE"
-          [[ "$IMAGE" =~ ^ghcr\.io/figo05-ai/academy@sha256:[0-9a-f]{64}$ ]] || exit 1
-
-          printf '%s\n%s\n%s\n' \
-            "$IMAGE" \
+          # Prevent a delayed older workflow from deploying after a newer main commit.
+          LATEST_SHA="$(curl --fail --silent --show-error --retry 3 \
+            -H "Authorization: Bearer $GHCR_TOKEN" \
+            -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/${GITHUB_REPOSITORY}/git/ref/heads/main" | jq -r '.object.sha')"
+          [[ "$LATEST_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo 'Cannot verify current main revision'; exit 1; }
+          if [[ "$LATEST_SHA" != "$GITHUB_SHA" ]]; then
+            echo "Skipping outdated commit; a newer main revision is available."
+            exit 0
+          fi
+          printf '%s\n%s\n%s\n%s\n' \
+            "$DEPLOY_PHP_IMAGE" \
+            "$DEPLOY_NEXT_IMAGE" \
             "$GITHUB_ACTOR" \
             "$GHCR_TOKEN" \
           | ssh -T \
@@ -241,4 +284,4 @@ jobs:
               -o UserKnownHostsFile="$HOME/.ssh/known_hosts" \
               -o ConnectTimeout=20 \
               "$CONTABO_USERNAME@$CONTABO_HOST" \
-              'sudo -n /usr/local/sbin/academy-deploy.sh'
+              'sudo -n /usr/local/sbin/academy-deploy-v2.sh'

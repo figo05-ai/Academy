@@ -1,0 +1,2 @@
+# Separate least-privilege deploy entry point, with no CLI arguments permitted.
+academydeploy ALL=(root) NOPASSWD: /usr/local/sbin/academy-deploy-v2.sh ""
