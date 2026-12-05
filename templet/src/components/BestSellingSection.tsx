@@ -100,16 +100,14 @@ export default function BestSellingSection() {
 
                   {/* 3. Card Action Footer */}
                   <div className="featured_course_footer mt-auto">
-                    <button
-                      type="button"
-                      disabled
-                      aria-disabled="true"
+                    <Link
+                      href={course.href}
                       className="featured_course_cta"
-                      title="التفاصيل الكاملة ستتوفر قريباً عند فتح باب التسجيل"
+                      aria-label={`عرض تفاصيل ${course.title}`}
                     >
                       <span>عرض التفاصيل</span>
                       <i className="fas fa-arrow-left" aria-hidden="true"></i>
-                    </button>
+                    </Link>
                   </div>
                 </div>
               </article>
