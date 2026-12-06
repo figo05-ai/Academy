@@ -12,9 +12,19 @@ export default function ContactPage() {
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    e.currentTarget.reset();
+    const data = new FormData(e.currentTarget);
+    const message = [
+      `الاسم: ${data.get("name") || ""}`,
+      `البريد الإلكتروني: ${data.get("email") || ""}`,
+      `رقم الهاتف / الواتساب: ${data.get("phone") || ""}`,
+      `الموضوع: ${data.get("subject") || ""}`,
+      "",
+      `${data.get("message") || ""}`,
+    ].join("\n");
+    const url = `${footerCompanyInfo.whatsappUrl}?text=${encodeURIComponent(message)}`;
+    window.open(url, "_blank", "noopener,noreferrer");
     setSent(true);
-    setTimeout(() => setSent(false), 5000);
+    setTimeout(() => setSent(false), 8000);
   };
 
   return (
@@ -47,21 +57,6 @@ export default function ContactPage() {
                   </p>
 
                   <div className="d-flex flex-column gap-3 mt-4">
-                    <div className="d-flex align-items-center gap-3 p-3 rounded-3" style={{ backgroundColor: "#F8FAF9" }}>
-                      <div
-                        className="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
-                        style={{ width: "44px", height: "44px", backgroundColor: "rgba(31, 94, 72, 0.1)", color: "#1F5E48" }}
-                      >
-                        <i className="fa-solid fa-phone" aria-hidden="true"></i>
-                      </div>
-                      <div>
-                        <span className="text-muted d-block" style={{ fontSize: "0.8rem" }}>الهاتف المباشر</span>
-                        <a href={`tel:${footerCompanyInfo.phoneRaw}`} dir="ltr" className="text-dark fw-bold text-decoration-none" style={{ fontSize: "0.95rem" }}>
-                          {footerCompanyInfo.phone}
-                        </a>
-                      </div>
-                    </div>
-
                     <div className="d-flex align-items-center gap-3 p-3 rounded-3" style={{ backgroundColor: "#F8FAF9" }}>
                       <div
                         className="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
@@ -152,7 +147,7 @@ export default function ContactPage() {
 
                 {sent && (
                   <div className="alert alert-success rounded-3 mb-4" role="alert">
-                    تم إرسال رسالتكم بنجاح! سيتواصل معكم فريق العمل في أقرب وقت.
+                    تم فتح واتساب في نافذة جديدة. أكمل إرسال الرسالة من تطبيق واتساب.
                   </div>
                 )}
 
@@ -160,12 +155,13 @@ export default function ContactPage() {
                   <div className="row g-3">
                     <div className="col-md-6">
                       <label className="form-label fw-semibold" style={{ fontSize: "0.9rem" }}>الاسم بالكامل</label>
-                      <input type="text" required className="form-control py-2 rounded-3" placeholder="أدخل اسمك الكريم" />
+                      <input type="text" name="name" required className="form-control py-2 rounded-3" placeholder="أدخل اسمك الكريم" />
                     </div>
                     <div className="col-md-6">
                       <label className="form-label fw-semibold" style={{ fontSize: "0.9rem" }}>البريد الإلكتروني</label>
                       <input
                         type="email"
+                        name="email"
                         required
                         className="form-control py-2 rounded-3"
                         placeholder="example@mail.com"
@@ -174,22 +170,29 @@ export default function ContactPage() {
                     </div>
                     <div className="col-md-6">
                       <label className="form-label fw-semibold" style={{ fontSize: "0.9rem" }}>رقم الهاتف / الواتساب</label>
-                      <input type="tel" className="form-control py-2 rounded-3" placeholder="010XXXXXXXX" dir="ltr" />
+                      <input type="tel" name="phone" className="form-control py-2 rounded-3" placeholder="010XXXXXXXX" dir="ltr" />
                     </div>
                     <div className="col-md-6">
                       <label className="form-label fw-semibold" style={{ fontSize: "0.9rem" }}>موضوع الرسالة</label>
-                      <input type="text" required className="form-control py-2 rounded-3" placeholder="استفسار عن الدورات التدريبية أو التصميم" />
+                      <input type="text" name="subject" required className="form-control py-2 rounded-3" placeholder="استفسار عن الدورات التدريبية أو التصميم" />
                     </div>
                     <div className="col-12">
                       <label className="form-label fw-semibold" style={{ fontSize: "0.9rem" }}>نص الرسالة</label>
                       <textarea
                         rows={5}
+                        name="message"
                         required
                         className="form-control py-2 rounded-3"
                         placeholder="اكتب استفسارك أو تفاصيل رسالتك هنا..."
                       ></textarea>
                     </div>
-                    <div className="col-12 mt-4">
+                    <div className="col-12 mt-2">
+                      <p className="text-muted small mb-0">
+                        <i className="fa-brands fa-whatsapp me-1" aria-hidden="true"></i>
+                        سيتم فتح واتساب برسالتك جاهزة؛ لا يتم إرسالها تلقائيًا من الموقع.
+                      </p>
+                    </div>
+                    <div className="col-12 mt-3">
                       <button
                         type="submit"
                         className="btn px-5 py-3 rounded-pill fw-bold d-inline-flex align-items-center justify-content-center gap-2 w-100 w-md-auto shadow-sm"

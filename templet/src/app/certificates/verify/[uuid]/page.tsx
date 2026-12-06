@@ -17,7 +17,7 @@ interface CertificateVerifyData {
 }
 
 export const metadata: Metadata = {
-  title: "التحقق من صحة الشهادة — المكتب الفني لأعمال اللاندسكيب",
+  title: "التحقق من صحة الشهادة — المكتب الفني لأعمال اللآندسكيب",
   description: "بوابة التحقق الرسمية من صحة واعتماد شهادات التخرج والتدريب الصادرة من أكاديمية المكتب الفني.",
 };
 
@@ -78,7 +78,7 @@ export default async function CertificateVerifyPage({
                   <div className="mb-4">
                     <Image
                       src="/images/logo.webp"
-                      alt="المكتب الفني لأعمال اللاندسكيب"
+                      alt="المكتب الفني لأعمال اللآندسكيب"
                       width={120}
                       height={90}
                       className="mx-auto"
@@ -104,7 +104,7 @@ export default async function CertificateVerifyPage({
                   </div>
 
                   <h2 className="fw-black mb-1" style={{ color: "var(--brand-primary)" }}>
-                    المكتب الفني لأعمال اللاندسكيب
+                    المكتب الفني لأعمال اللآندسكيب
                   </h2>
                   <p className="text-muted small mb-4">
                     Landscape Technical Office — Engineering Academy
@@ -160,7 +160,7 @@ export default async function CertificateVerifyPage({
                   </div>
 
                   <p className="text-muted small mb-0">
-                    هذه الشهادة مسجلة وموثقة إلكترونياً بقواعد بيانات المكتب الفني لأعمال اللاندسكيب، ومحمية برمز استجابة سريعة مشفر فريد.
+                    هذه الشهادة مسجلة وموثقة إلكترونياً بقواعد بيانات المكتب الفني لأعمال اللآندسكيب، ومحمية برمز استجابة سريعة مشفر فريد.
                   </p>
                 </div>
               ) : (

@@ -336,7 +336,7 @@ export default function AdminAcademyOverviewPage() {
           ) : data ? (
             <div>
               <PageHeader
-                eyebrow="المكتب الفني لأعمال اللاندسكيب • مركز الإدارة الموحد"
+                eyebrow="المكتب الفني لأعمال اللآندسكيب • مركز الإدارة الموحد"
                 eyebrowIcon="fa-solid fa-shield-halved"
                 title="مركز قيادة وإدارة الأكاديمية"
                 description="متابعة مؤشرات الأداء، الدفعات الجارية، طلبات الشهادات، ومراجعات مشاريع التخرج المستخرجة من قاعدة البيانات."
@@ -605,7 +605,7 @@ export default function AdminAcademyOverviewPage() {
                             {course.title}
                           </h5>
                           <p className="text-muted small mb-3 text-truncate-2">
-                            {course.description || "برنامج تدريبي متخصص في أعمال اللاندسكيب والمكتب الفني."}
+                            {course.description || "برنامج تدريبي متخصص في أعمال اللآندسكيب والمكتب الفني."}
                           </p>
 
                           <div className="d-flex gap-2 text-muted small mb-3">

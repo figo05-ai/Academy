@@ -15,9 +15,9 @@ export type { SocialChannel };
 export { ACADEMY_SOCIAL_LINKS };
 
 export const footerCompanyInfo = {
-  name: "المكتب الفني لأعمال اللاندسكيب",
+  name: "المكتب الفني لأعمال اللآندسكيب",
   description:
-    "شركة رائدة متخصصة في أعمال اللاندسكيب، نقدم برامج تدريبية احترافية لتأهيل المهندسين، وخدمات التصميم والمكتب الفني المتكاملة بأعلى معايير الجودة والالتزام.",
+    "شركة مسجلة رسمياً متخصصة في تقديم خدمات تدريبية وفنية في مجال اللآندسكيب",
   phone: "+20 108 0537 163",
   phoneRaw: "+201080537163",
   whatsappUrl: "https://wa.me/201080537163",
@@ -41,18 +41,20 @@ export const footerNavGroups: FooterNavGroup[] = [
   {
     title: "التدريب",
     links: [
-      { title: "تصميم اللاندسكيب", href: "/course-list" },
-      { title: "دبلومة المكتب الفني", href: "/course-list" },
-      { title: "تصميم شبكات الري", href: "/course-list" },
+      { title: "تصميم اللآندسكيب", href: "/training/landscape" },
+      { title: "دبلومة المكتب الفني", href: "/training/technical-office" },
+      { title: "تصميم شبكات الري", href: "/training/irrigation" },
       { title: "أعمال المتدربين", href: "/gallery" },
+      { title: "البرامج التطوعية", href: "/volunteer" },
     ],
   },
   {
     title: "التصميم والأدوات",
     links: [
-      { title: "تصميم اللاندسكيب", href: "/category" },
-      { title: "تصميم شبكات الري", href: "/category" },
-      { title: "سابقة أعمالنا", href: "/gallery" },
+      { title: "خدمات التصميم", href: "/portfolio#services" },
+      { title: "تصميم اللآندسكيب", href: "/portfolio#landscape" },
+      { title: "تصميم شبكات الري", href: "/portfolio#irrigation" },
+      { title: "سابقة أعمالنا", href: "/portfolio" },
       { title: "الأدوات الهندسية", href: "/tools" },
     ],
   },

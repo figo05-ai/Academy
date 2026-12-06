@@ -56,9 +56,9 @@ export default function AboutWhoWeAre() {
                     <i className="fas fa-check"></i>
                   </div>
                   <div>
-                    <h3 className="about-feature-title">تخصص رائد في اللاندسكيب</h3>
+                    <h3 className="about-feature-title">تخصص رائد في اللآندسكيب</h3>
                     <p className="about-feature-desc mb-0">
-                      خبرة متكاملة في هندسة اللاندسكيب وشبكات الري والأعمال الفنية للمشروعات.
+                      خبرة متكاملة في هندسة اللآندسكيب وشبكات الري والأعمال الفنية للمشروعات.
                     </p>
                   </div>
                 </div>

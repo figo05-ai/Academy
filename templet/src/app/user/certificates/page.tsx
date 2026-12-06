@@ -456,7 +456,7 @@ export default function StudentCertificatesPage() {
           eyebrow="شهادات التخرج والاعتماد المهني"
           eyebrowIcon="fa-solid fa-award"
           title="سجل شهاداتي المعتمدة"
-          description="شهادات معتمدة صادرة من أكاديمية المكتب الفني لأعمال اللاندسكيب، مزودة برمز استجابة سريعة (QR) وتحقق عام موثق."
+          description="شهادات معتمدة صادرة من أكاديمية المكتب الفني لأعمال اللآندسكيب، مزودة برمز استجابة سريعة (QR) وتحقق عام موثق."
           meta={
             <>
               <span className={styles.metaPill}>

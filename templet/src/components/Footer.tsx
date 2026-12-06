@@ -16,7 +16,7 @@ export default function Footer() {
                 <Link href="/" className="footer_brand_logo d-inline-block mb-3">
                   <Image
                     src="/images/logo.webp"
-                    alt="المكتب الفني لأعمال اللاندسكيب"
+                    alt="المكتب الفني لأعمال اللآندسكيب"
                     width={220}
                     height={220}
                     style={{
@@ -34,17 +34,6 @@ export default function Footer() {
 
                 {/* Direct Contact Info */}
                 <div className="footer_contact_info">
-                  <a
-                    href={`tel:${footerCompanyInfo.phoneRaw}`}
-                    className="footer_contact_link"
-                    aria-label={`الهاتف: ${footerCompanyInfo.phone}`}
-                  >
-                    <i className="fas fa-phone-alt footer_contact_icon" aria-hidden="true"></i>
-                    <span dir="ltr" className="footer_contact_text">
-                      {footerCompanyInfo.phone}
-                    </span>
-                  </a>
-
                   <a
                     href={footerCompanyInfo.whatsappUrl}
                     target="_blank"
@@ -129,7 +118,7 @@ export default function Footer() {
       <div className="footer_bottom_bar">
         <div className="container text-center" dir="rtl">
           <p className="footer_copyright_text mb-0">
-        المكتب الفني لأعمال اللاندسكيب — جميع الحقوق محفوظة {currentYear} ©
+        المكتب الفني لأعمال اللآندسكيب — جميع الحقوق محفوظة {currentYear} ©
           </p>
         </div>
       </div>

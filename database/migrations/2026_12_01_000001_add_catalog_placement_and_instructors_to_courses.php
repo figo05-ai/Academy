@@ -41,10 +41,10 @@ return new class extends Migration
 
             $now = now();
             $seedInstructors = [
-                ['slug' => 'eslam-elshaer', 'name' => 'م. إسلام الشاعر', 'title' => 'مؤسس المكتب الفني للاندسكيب'],
-                ['slug' => 'george-alexander', 'name' => 'م. جورج ألكسندر', 'title' => 'مهندس تصميم لاندسكيب'],
+                ['slug' => 'eslam-elshaer', 'name' => 'م. إسلام الشاعر', 'title' => 'مؤسس المكتب الفني للآندسكيب'],
+                ['slug' => 'george-alexander', 'name' => 'م. جورج ألكسندر', 'title' => 'مهندس تصميم لآندسكيب'],
                 ['slug' => 'khedr-shaarawy', 'name' => 'م. خضر شعراوي', 'title' => 'مهندس مكتب فني'],
-                ['slug' => 'miada-ibrahim', 'name' => 'م. ميادة إبراهيم', 'title' => 'مهندسة تصميم لاندسكيب'],
+                ['slug' => 'miada-ibrahim', 'name' => 'م. ميادة إبراهيم', 'title' => 'مهندسة تصميم لآندسكيب'],
             ];
 
             foreach ($seedInstructors as $inst) {

@@ -47,7 +47,7 @@ export default function CategoriesSection() {
             استكشف مساراتنا التدريبية
           </h2>
           <p className={`categories_subtitle_desc ${isVisible ? "is_revealed" : ""}`}>
-            برامج متخصصة في تصميم اللاندسكيب وشبكات الري وأعمال المكتب الفني، إلى جانب برامجنا التطوعية المجانية.
+            برامج متخصصة في تصميم اللآندسكيب وشبكات الري وأعمال المكتب الفني، إلى جانب برامجنا التطوعية المجانية.
           </p>
         </div>
 
@@ -83,7 +83,7 @@ export default function CategoriesSection() {
 
                   {/* 3. CTA Action Button */}
                   <div className="category_card_footer">
-                    <Link href="/course-list" className="category_explore_btn">
+                    <Link href={category.href} className="category_explore_btn">
                       <span>استكشف المسار</span>
                       <i className="fas fa-arrow-left" aria-hidden="true"></i>
                     </Link>

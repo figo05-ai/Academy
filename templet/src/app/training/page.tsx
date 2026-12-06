@@ -15,9 +15,9 @@ import TrainingCta from "@/components/training/TrainingCta";
 import TrainingHashScroll from "@/components/training/TrainingHashScroll";
 
 export const metadata: Metadata = {
-  title: "برامج التدريب والتطوير المهني — المكتب الفني لأعمال اللاندسكيب",
+  title: "برامج التدريب والتطوير المهني — المكتب الفني لأعمال اللآندسكيب",
   description:
-    "دبلومات وكورسات هندسية متخصصة في تصميم اللاندسكيب ثنائي وثلاثي الأبعاد، تصميم شبكات الري، ودبلومة المكتب الفني الشاملة (TOD) بالتطبيق العملي المباشر.",
+    "دبلومات وكورسات هندسية متخصصة في تصميم اللآندسكيب ثنائي وثلاثي الأبعاد، تصميم شبكات الري، ودبلومة المكتب الفني الشاملة (TOD) بالتطبيق العملي المباشر.",
 };
 
 export default function TrainingPage() {
@@ -35,7 +35,7 @@ export default function TrainingPage() {
       {/* Section 01: الكورسات والبرامج */}
       <TrainingPrograms />
 
-      {/* Section 02: تصميم اللاندسكيب */}
+      {/* Section 02: تصميم اللآندسكيب */}
       <LandscapeCourses />
 
       {/* Section 03: دبلومة المكتب الفني الشاملة */}

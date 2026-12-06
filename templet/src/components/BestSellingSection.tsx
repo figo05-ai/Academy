@@ -47,7 +47,7 @@ export default function BestSellingSection() {
           <span className="featured_courses_eyebrow">برامجنا التدريبية</span>
           <h2 className="featured_courses_main_heading">اكتشف دوراتنا وبرامجنا المتخصصة</h2>
           <p className="featured_courses_subtitle_desc">
-            برامج تدريبية في أعمال المكتب الفني وتصميم اللاندسكيب وشبكات الري، باستخدام البرامج والأدوات المطلوبة في سوق العمل.
+            برامج تدريبية في أعمال المكتب الفني وتصميم اللآندسكيب وشبكات الري، باستخدام البرامج والأدوات المطلوبة في سوق العمل.
           </p>
         </div>
 

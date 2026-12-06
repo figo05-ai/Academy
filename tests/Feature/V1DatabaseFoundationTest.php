@@ -41,7 +41,7 @@ class V1DatabaseFoundationTest extends TestCase
         ]);
 
         $course = Course::create([
-            'title' => 'دورة اللاندسكيب والتنفيذ',
+            'title' => 'دورة اللآندسكيب والتنفيذ',
             'description' => 'دورة هندسية للمكتب الفني',
             'price' => 500.00,
             'certificate_template' => 'landscape_gold',

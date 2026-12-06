@@ -108,7 +108,7 @@ function SketchupAuthorizeContent() {
             <i className="fa-solid fa-cube fa-2x"></i>
           </div>
           <h3 className="text-white fw-bold mb-1">ربط إضافة SketchUp</h3>
-          <p className="text-muted small mb-0">مكتبة أدوات المكتب الفني لأعمال اللاندسكيب</p>
+          <p className="text-muted small mb-0">مكتبة أدوات المكتب الفني لأعمال اللآندسكيب</p>
         </div>
 
         <div className="card-body p-4 p-md-5">

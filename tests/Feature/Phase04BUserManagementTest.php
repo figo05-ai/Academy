@@ -52,7 +52,7 @@ class Phase04BUserManagementTest extends TestCase
         ]);
 
         $this->course1 = Course::create([
-            'title' => 'كورس اللاندسكيب 1',
+            'title' => 'كورس اللآندسكيب 1',
             'description' => 'وصف الكورس 1',
             'price' => 1000,
             'status' => 'published',
@@ -60,7 +60,7 @@ class Phase04BUserManagementTest extends TestCase
         ]);
 
         $this->course2 = Course::create([
-            'title' => 'كورس اللاندسكيب 2',
+            'title' => 'كورس اللآندسكيب 2',
             'description' => 'وصف الكورس 2',
             'price' => 1200,
             'status' => 'published',

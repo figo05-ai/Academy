@@ -48,7 +48,7 @@ export default function TopInstructorsSection() {
         <div className={`team_title_area text-center ${isVisible ? "is_revealed" : ""}`}>
           <span className="team_eyebrow">فريقنا</span>
           <h2 className="team_main_heading">تعرف على فريق المكتب الفني</h2>
-          <p className="team_description">نخبة من المتخصصين والخبراء في مجال اللاندسكيب</p>
+          <p className="team_description">نخبة من المتخصصين والخبراء في مجال اللآندسكيب</p>
         </div>
 
         {/* Team Cards Grid: 4 on desktop (col-xl-3 col-lg-3), 2 on tablet (col-md-6), 1 on mobile (col-12) */}

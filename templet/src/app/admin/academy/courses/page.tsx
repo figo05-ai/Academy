@@ -947,7 +947,7 @@ export default function AdminCoursesPage() {
                           {course.title}
                         </h4>
                         <p className="admin-course-description" title={course.description || undefined}>
-                          {course.description || "برنامج تدريبي متخصص من أكاديمية المكتب الفني لأعمال اللاندسكيب."}
+                          {course.description || "برنامج تدريبي متخصص من أكاديمية المكتب الفني لأعمال اللآندسكيب."}
                         </p>
 
                         {/* Assigned Admins */}

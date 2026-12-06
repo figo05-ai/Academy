@@ -102,7 +102,7 @@ export default function CertificateVerifyLookupPage() {
           eyebrow="بوابة التحقق الرسمية"
           eyebrowIcon="fa-solid fa-shield-halved"
           title="التحقق من صحة الشهادة"
-          description="أدخل رقم الشهادة المطبوع على المستند للتحقق من صدوره عن أكاديمية المكتب الفني لأعمال اللاندسكيب ومن حالتها الحالية. هذه الخدمة متاحة للجميع دون الحاجة لتسجيل الدخول."
+          description="أدخل رقم الشهادة المطبوع على المستند للتحقق من صدوره عن أكاديمية المكتب الفني لأعمال اللآندسكيب ومن حالتها الحالية. هذه الخدمة متاحة للجميع دون الحاجة لتسجيل الدخول."
         />
 
         <form className={styles.verifyForm} onSubmit={handleSubmit} noValidate>
@@ -201,7 +201,7 @@ export default function CertificateVerifyLookupPage() {
               </ul>
 
               <p className={styles.statusNote}>
-                هذه الشهادة مسجلة وموثقة إلكترونيًا بقواعد بيانات المكتب الفني لأعمال اللاندسكيب.
+                هذه الشهادة مسجلة وموثقة إلكترونيًا بقواعد بيانات المكتب الفني لأعمال اللآندسكيب.
               </p>
             </div>
           </div>

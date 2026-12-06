@@ -90,6 +90,8 @@ export default function TrainingPrograms() {
                         >
                           م. إسلام الشاعر
                         </Link>
+                      ) : prog.id === "volunteer" ? (
+                        <span>فريق المكتب الفني</span>
                       ) : (
                         <Link
                           href="/instructors/khedr-shaarawy"

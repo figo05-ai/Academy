@@ -40,7 +40,7 @@ export default function CreateRoundPage({
     end_date: "",
     is_project_required: true,
     project_title: "مشروع التخرج النهائي",
-    project_description: "تصميم وتنفيذ لاندسكيب متكامل يشمل المخططات التنفيذية واللقطات ثلاثية الأبعاد.",
+    project_description: "تصميم وتنفيذ لآندسكيب متكامل يشمل المخططات التنفيذية واللقطات ثلاثية الأبعاد.",
     required_images_count: "4",
     max_optional_images_count: "6",
     max_resubmissions: "2",

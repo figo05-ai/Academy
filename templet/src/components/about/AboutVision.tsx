@@ -58,7 +58,7 @@ export default function AboutVision() {
                 }}
               >
                 <span className="vision-year-number">{vision.targetYear}</span>
-                <span className="vision-year-caption">نحو ريادة هندسة اللاندسكيب</span>
+                <span className="vision-year-caption">نحو ريادة هندسة اللآندسكيب</span>
               </div>
 
               <blockquote

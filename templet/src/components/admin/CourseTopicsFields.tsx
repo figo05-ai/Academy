@@ -69,7 +69,7 @@ export default function CourseTopicsFields({ value, onChange, idPrefix }: Course
                   <input
                     type="text"
                     className="form-control form-control-sm rounded-3"
-                    placeholder="عنوان المحور (مثال: أسس وعناصر تصميم اللاندسكيب)"
+                    placeholder="عنوان المحور (مثال: أسس وعناصر تصميم اللآندسكيب)"
                     value={topic.title}
                     onChange={(event) => update(index, { title: event.target.value })}
                     aria-label={`عنوان المحور ${index + 1}`}

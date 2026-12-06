@@ -120,7 +120,7 @@ test.describe('Student E2E Suite', () => {
     await page.goto(`/invitation/${rawToken}`, { waitUntil: 'domcontentloaded' });
 
     // Verify invitation details
-    await expect(page.locator('text=المكتب الفني لأعمال اللاندسكيب • دعوة رسمية معتمدة')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('text=المكتب الفني لأعمال اللآندسكيب • دعوة رسمية معتمدة')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('h2').filter({ hasText: 'photoshop+ ai course' })).toBeVisible();
     await expect(page.locator('text=Photoshop + AI Spring 2026')).toBeVisible();
 

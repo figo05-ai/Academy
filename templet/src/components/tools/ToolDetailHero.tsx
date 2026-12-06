@@ -36,7 +36,7 @@ export default function ToolDetailHero({ tool }: ToolDetailHeroProps) {
               <span className="tools-brand-dot" aria-hidden="true"></span>
               <span>{tool.badge}</span>
               <span className="tools-brand-divider d-none d-sm-inline" aria-hidden="true">•</span>
-              <span className="tools-brand-sub d-block d-sm-inline w-100 w-sm-auto">المكتب الفني لأعمال اللاندسكيب</span>
+              <span className="tools-brand-sub d-block d-sm-inline w-100 w-sm-auto">المكتب الفني لأعمال اللآندسكيب</span>
             </div>
 
             {/* Tool Icon & Titles */}

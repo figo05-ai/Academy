@@ -25,16 +25,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   if (!instructor) {
     return {
-      title: "المحاضر غير موجود — المكتب الفني لأعمال اللاندسكيب",
-      description: "الصفحة المطلوبة غير موجودة في منصة المكتب الفني لأعمال اللاندسكيب.",
+      title: "المحاضر غير موجود — المكتب الفني لأعمال اللآندسكيب",
+      description: "الصفحة المطلوبة غير موجودة في منصة المكتب الفني لأعمال اللآندسكيب.",
     };
   }
 
   return {
-    title: `${instructor.name} | ${instructor.role} — المكتب الفني لأعمال اللاندسكيب`,
+    title: `${instructor.name} | ${instructor.role} — المكتب الفني لأعمال اللآندسكيب`,
     description: instructor.bio,
     openGraph: {
-      title: `${instructor.name} | ${instructor.role} — المكتب الفني لأعمال اللاندسكيب`,
+      title: `${instructor.name} | ${instructor.role} — المكتب الفني لأعمال اللآندسكيب`,
       description: instructor.bio,
       type: "profile",
       locale: "ar_EG",

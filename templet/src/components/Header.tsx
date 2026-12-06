@@ -187,7 +187,7 @@ export default function Header() {
               <Link href="/" onClick={closeAllDropdowns}>
                 <Image
                   src="/images/logo.webp"
-                  alt="المكتب الفني لأعمال اللاندسكيب"
+                  alt="المكتب الفني لأعمال اللآندسكيب"
                   width={140}
                   height={46}
                   style={{ width: "auto", height: "46px", maxHeight: "46px", objectFit: "contain" }}
@@ -460,7 +460,7 @@ export default function Header() {
                   <Link href="/" className="header-logo-card d-inline-flex align-items-center" onClick={closeAllDropdowns}>
                     <Image
                       src="/images/logo.webp"
-                      alt="المكتب الفني لأعمال اللاندسكيب"
+                      alt="المكتب الفني لأعمال اللآندسكيب"
                       width={160}
                       height={52}
                       className="header-logo-img"

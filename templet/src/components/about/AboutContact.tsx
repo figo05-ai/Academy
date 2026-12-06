@@ -33,7 +33,7 @@ export default function AboutContact() {
         </div>
 
         <div className="row g-4 justify-content-center">
-          {/* Phone Card */}
+          {/* WhatsApp Card */}
           <div className="col-md-6 col-lg-4">
             <div
               className={`about-contact-card p-4 text-center h-100 d-flex flex-column align-items-center motion-reveal-up motion-card-hover ${
@@ -44,15 +44,17 @@ export default function AboutContact() {
               }}
             >
               <div className="about-contact-icon mb-3" aria-hidden="true">
-                <i className="fas fa-phone-alt"></i>
+                <i className="fab fa-whatsapp"></i>
               </div>
-              <h3 className="about-contact-card-title mb-2">الهاتف المباشر</h3>
+              <h3 className="about-contact-card-title mb-2">واتساب خدمة العملاء</h3>
               <p className="about-contact-card-desc text-muted small mb-3">
-                تواصل هاتفي مباشر مع إدارة المكتب الفني
+                تواصل مباشر مع فريق المكتب الفني عبر واتساب
               </p>
               <div className="mt-auto">
                 <a
-                  href={`tel:${contact.phoneRaw}`}
+                  href={contact.whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   dir="ltr"
                   className="about-contact-link fw-bold"
                 >

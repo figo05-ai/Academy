@@ -131,13 +131,13 @@ export default function LandscapeCourses() {
               <div className="tod-cta-box d-flex flex-wrap align-items-center gap-3">
                 <a
                   href={`https://wa.me/201021481109?text=${encodeURIComponent(
-                    "مرحباً المكتب الفني لأعمال اللاندسكيب، أود الاستفسار والتسجيل في برامج تصميم اللاندسكيب مع م. جورج ألكسندر وم. ميادة إبراهيم"
+                    "مرحباً المكتب الفني لأعمال اللآندسكيب، أود الاستفسار والتسجيل في برامج تصميم اللآندسكيب مع م. جورج ألكسندر وم. ميادة إبراهيم"
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-emerald-landscape px-4 py-2 d-inline-flex align-items-center gap-2"
                 >
-                  <span>استفسر أو احجز مقعدك في برامج اللاندسكيب</span>
+                  <span>استفسر أو احجز مقعدك في برامج اللآندسكيب</span>
                   <i className="fab fa-whatsapp" aria-hidden="true"></i>
                 </a>
                 <span className="tod-guarantee-note text-muted small d-inline-flex align-items-center">

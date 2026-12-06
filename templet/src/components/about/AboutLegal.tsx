@@ -50,7 +50,7 @@ export default function AboutLegal() {
                   </div>
                   <span className="about-legal-badge d-inline-flex align-items-center gap-1">
                     <span>{doc.badge}</span>
-                    <i className="fas fa-check-circle text-success" aria-hidden="true"></i>
+                    <i className={`fas ${doc.fileUrl ? "fa-check-circle text-success" : "fa-clock text-warning"}`} aria-hidden="true"></i>
                   </span>
                 </div>
 
@@ -59,15 +59,35 @@ export default function AboutLegal() {
                   {doc.description}
                 </p>
 
-                <div className="about-legal-footer pt-3 border-top d-flex align-items-center justify-content-between">
-                  <span className="text-muted small">الوضع القانوني:</span>
-                  <span className="badge-legal-verified fw-semibold text-success">
-                    معتمد رسمياً
-                  </span>
+                <div className="about-legal-footer pt-3 border-top d-flex align-items-center justify-content-between gap-3">
+                  <span className="text-muted small">النسخة العامة:</span>
+                  {doc.fileUrl ? (
+                    <a
+                      href={doc.fileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="fw-semibold text-success text-decoration-none small"
+                    >
+                      عرض المستند
+                      <i className="fas fa-external-link-alt ms-1" aria-hidden="true"></i>
+                    </a>
+                  ) : (
+                    <span className="text-muted small text-end">
+                      غير منشورة — بانتظار اعتماد المالك
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
           ))}
+        </div>
+
+        <div className="row justify-content-center mt-4">
+          <div className="col-lg-8 text-center">
+            <p className="text-muted small mb-0">
+              لن يتم نشر أي مستند قانوني قبل اعتماد النسخة العامة وإزالة البيانات الشخصية غير المصرح بها.
+            </p>
+          </div>
         </div>
       </div>
     </section>

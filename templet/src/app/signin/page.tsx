@@ -62,7 +62,7 @@ function SignInForm() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src="/images/logo.webp"
-                      alt="شعار المكتب الفني لأعمال اللاندسكيب"
+                      alt="شعار المكتب الفني لأعمال اللآندسكيب"
                       width={46}
                       height={46}
                       loading="lazy"
@@ -70,7 +70,7 @@ function SignInForm() {
                   </span>
                   <div className="signin-brand-logo-text">
                     <strong>أكاديمية المكتب الفني</strong>
-                    <span>لأعمال اللاندسكيب</span>
+                    <span>لأعمال اللآندسكيب</span>
                   </div>
                 </div>
 

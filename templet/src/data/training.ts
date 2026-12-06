@@ -7,7 +7,7 @@ export interface TrainingNavAnchor {
 
 export const trainingNavAnchors: TrainingNavAnchor[] = [
   { id: "programs", title: "الكورسات والبرامج", href: "#programs" },
-  { id: "landscape", title: "تصميم اللاندسكيب", href: "#landscape" },
+  { id: "landscape", title: "تصميم اللآندسكيب", href: "#landscape" },
   { id: "technical-office", title: "دبلومة المكتب الفني", href: "#technical-office" },
   { id: "irrigation", title: "تصميم شبكات الري", href: "#irrigation" },
   { id: "trainee-work", title: "أعمال المتدربين", href: "#trainee-work" },
@@ -52,10 +52,10 @@ export interface ReviewItem {
 export const trainingPageData = {
   hero: {
     eyebrow: "برامج التأهيل والتدريب الهندسي",
-    brandName: "المكتب الفني لأعمال اللاندسكيب",
+    brandName: "المكتب الفني لأعمال اللآندسكيب",
     title: "برامج التدريب والتطوير المهني",
     subtitle:
-      "مسارات هندسية متكاملة في تصميم اللاندسكيب، شبكات الري، وأعمال المكتب الفني لإعداد مهندسين محترفين مؤهلين للعمل في كبرى المشروعات داخل وخارج مصر.",
+      "مسارات هندسية متكاملة في تصميم اللآندسكيب، شبكات الري، وأعمال المكتب الفني لإعداد مهندسين محترفين مؤهلين للعمل في كبرى المشروعات داخل وخارج مصر.",
     ctaText: "استكشف الكورسات والبرامج",
     ctaHref: "#programs",
   },
@@ -69,14 +69,14 @@ export const trainingPageData = {
     programs: [
       {
         id: "landscape",
-        title: "برامج تصميم اللاندسكيب",
+        title: "برامج تصميم اللآندسكيب",
         titleEn: "Landscape Design Programs",
         badge: "+500 مشترك — 8 كورسات متخصصة",
         description:
-          "برامج تصميم اللاندسكيب (سوفت، هارد، أثاث ومناسيب) بتقنية ثنائي وثلاثي الأبعاد (2D & 3D) تغطي كافة مراحل التصميم من الصفر حتى الإظهار المعماري الواقعي بأحدث التقنيات.",
+          "برامج تصميم اللآندسكيب (سوفت، هارد، أثاث ومناسيب) بتقنية ثنائي وثلاثي الأبعاد (2D & 3D) تغطي كافة مراحل التصميم من الصفر حتى الإظهار المعماري الواقعي بأحدث التقنيات.",
         instructor: "م. جورج ألكسندر & م. ميادة إبراهيم",
         mode: "متاح بنظام المباشر والمسجل",
-        href: "#landscape",
+        href: "/training/landscape",
         icon: "fa-tree",
         accent: "emerald",
         subscribers: "+500 مشترك",
@@ -89,8 +89,8 @@ export const trainingPageData = {
         description:
           "دبلومة هندسية شاملة ومتكاملة (كورس متكامل يضم 8 محاور رئيسية) لإعداد مهندس مكتب فني محترف، تتناول: الأوتوكاد، الشوب دروينج، التوثيق، الحصر، المقايسات، المناقصات، والعقود.",
         instructor: "م. إسلام الشاعر",
-        mode: "أونلاين مباشر تفاعلي فقط (Live Only)",
-        href: "#technical-office",
+        mode: "أونلاين مباشر + تسجيلات المحاضرات",
+        href: "/training/technical-office",
         icon: "fa-building-shield",
         accent: "primary",
         subscribers: "+800 مشترك",
@@ -103,11 +103,25 @@ export const trainingPageData = {
         description:
           "برنامج تدريبي متكامل لتصميم شبكات الري ينقسم إلى مستويين متدرجين: مستوى الأساسيات ومستوى الاحترافية، ويشمل الحسابات الهيدروليكية ومحطات الرفع وأنظمة التحكم والكابلات.",
         instructor: "م. خضر شعراوي",
-        mode: "أونلاين مباشر تفاعلي فقط (Live Only)",
-        href: "#irrigation",
+        mode: "أونلاين مباشر + تسجيلات المحاضرات",
+        href: "/training/irrigation",
         icon: "fa-faucet-drip",
         accent: "teal",
         subscribers: "+200 مشترك",
+      },
+      {
+        id: "volunteer",
+        title: "البرامج التطوعية",
+        titleEn: "Volunteer Programs",
+        badge: "مبادرات مجانية",
+        description:
+          "كورسات وورش مجانية في شبكات الري وAutoCAD وتصميم اللآندسكيب، تُنشر عبر قناة الأكاديمية الرسمية على يوتيوب بعد اعتماد المحتوى.",
+        instructor: "فريق المكتب الفني",
+        mode: "محتوى يوتيوب مجاني",
+        href: "/volunteer",
+        icon: "fa-hand-holding-heart",
+        accent: "teal",
+        subscribers: "مبادرات مجتمعية",
       },
     ] as ProgramOverviewItem[],
   },
@@ -115,22 +129,22 @@ export const trainingPageData = {
   landscapeCourses: {
     id: "landscape",
     eyebrow: "برامج الإظهار والتصميم",
-    heading: "كورسات تصميم اللاندسكيب (2D & 3D)",
+    heading: "كورسات تصميم اللآندسكيب (2D & 3D)",
     description:
       "مسار متسلسل ومدروس يبدأ من أسس التصميم والرسم اليدوي والمخططات الهندسية، وصولاً إلى أقوى محركات الرندر والإخراج الواقعي السينمائي.",
     instructors: [
       {
         name: "م. جورج ألكسندر",
-        title: "محاضر لاندسكيب",
+        title: "محاضر لآندسكيب",
         catalogRole: "Landscape Instructor",
-        company: "المكتب الفني لأعمال اللاندسكيب",
+        company: "المكتب الفني لأعمال اللآندسكيب",
         image: "/images/team/george-alexander.webp",
       },
       {
         name: "م. ميادة إبراهيم",
-        title: "محاضرة لاندسكيب",
+        title: "محاضرة لآندسكيب",
         catalogRole: "Landscape Instructor",
-        company: "المكتب الفني لأعمال اللاندسكيب",
+        company: "المكتب الفني لأعمال اللآندسكيب",
         image: "/images/team/miada-ibrahim.webp",
       },
     ],
@@ -138,7 +152,7 @@ export const trainingPageData = {
     statsBadge: "+500 مشترك من أنحاء الوطن العربي",
     coursesBadge: "8 برامج متخصصة (2D & 3D)",
     overview:
-      "يقدم هذا المسار الهندسي المتكامل نخبة من المتخصصين في تصميم وإظهار اللاندسكيب: م. جورج ألكسندر وم. ميادة إبراهيم، لنقل الخبرة العملية الشاملة خطوة بخطوة؛ بدءاً من أسس التصميم والاسكتشات اليدوية، والرسومات التنفيذية ببرنامج AutoCAD، وصولاً إلى أقوى محركات النمذجة والرندر الواقعي: SketchUp, Lumion, Real-Time Landscaping, 3ds Max, Corona Renderer, و D5 Render للتأهيل للعمل الاحترافي في كبرى المشروعات.",
+      "يقدم هذا المسار الهندسي المتكامل نخبة من المتخصصين في تصميم وإظهار اللآندسكيب: م. جورج ألكسندر وم. ميادة إبراهيم، لنقل الخبرة العملية الشاملة خطوة بخطوة؛ بدءاً من أسس التصميم والاسكتشات اليدوية، والرسومات التنفيذية ببرنامج AutoCAD، وصولاً إلى أقوى محركات النمذجة والرندر الواقعي: SketchUp, Lumion, Real-Time Landscaping, 3ds Max, Corona Renderer, و D5 Render للتأهيل للعمل الاحترافي في كبرى المشروعات.",
     curriculumNotice: "8 برامج متخصصة تغطي دورة حياة التصميم والإظهار المعماري خطوة بخطوة:",
     courses: [
       {
@@ -146,13 +160,13 @@ export const trainingPageData = {
         title: "التصميم اليدوي وأسس التصميم",
         titleEn: "Manual Design & Design Principles",
         instructors: ["م. جورج ألكسندر", "م. ميادة إبراهيم"],
-        modes: ["مباشر تفاعلي فقط (Live Only)"],
+        modes: ["أونلاين مباشر + تسجيلات المحاضرات"],
         isLiveOnly: true,
         image: "/images/courses/manual-artistry-white.webp",
         description:
           "إتقان الرسم اليدوي، السكيتشات المعمارية، وفهم أسس التصميم والتوزيع النباتي وتدرج الفراغات والعناصر الصلبة قبل البدء الرقمي.",
         topics: [
-          "أسس وعناصر تصميم اللاندسكيب",
+          "أسس وعناصر تصميم اللآندسكيب",
           "الاسكتشات السريعة وتوزيع الفراغات",
           "دراسة الظلال والمناسيب يدوياً",
           "التوافق والتناغم البصري للنباتات",
@@ -160,16 +174,16 @@ export const trainingPageData = {
       },
       {
         id: "autocad-2d",
-        title: "أوتوكاد ثنائي الأبعاد للاندسكيب",
+        title: "أوتوكاد ثنائي الأبعاد للآندسكيب",
         titleEn: "AutoCAD for Landscape Design (2D)",
         instructors: ["م. جورج ألكسندر", "م. ميادة إبراهيم"],
-        modes: ["مباشر تفاعلي (Live)", "مسجل (Recorded)"],
+        modes: ["أونلاين مباشر + تسجيلات المحاضرات"],
         isLiveOnly: false,
         image: "/images/courses/autocad.webp",
         description:
           "رسم المخططات المعمارية ثنائية الأبعاد، التقسيمات الهندسية، الرموز والمكتبات النباتية، ومخططات الـ Hardscape و Softscape بدقة هندسية.",
         topics: [
-          "الأوامر الاحترافية لرسومات اللاندسكيب",
+          "الأوامر الاحترافية لرسومات اللآندسكيب",
           "إعداد الطبقات (Layers) والبلوكات الذكية",
           "لوحات توزيع النباتات وفرش الأثاث",
           "إخراج اللوحات بمقاييس رسم معتمدة",
@@ -177,10 +191,10 @@ export const trainingPageData = {
       },
       {
         id: "realtime-landscaping",
-        title: "ريل تايم لاندسكيبنج",
+        title: "ريل تايم لآندسكيبنج",
         titleEn: "Real-Time Landscaping",
         instructors: ["م. جورج ألكسندر"],
-        modes: ["مباشر تفاعلي (Live)", "مسجل (Recorded)"],
+        modes: ["أونلاين مباشر + تسجيلات المحاضرات"],
         isLiveOnly: false,
         image: "/images/courses/realtime-landscaping-white.webp",
         description:
@@ -194,10 +208,10 @@ export const trainingPageData = {
       },
       {
         id: "sketchup",
-        title: "سكتش آب للاندسكيب",
+        title: "سكتش آب للآندسكيب",
         titleEn: "SketchUp for Landscape Design",
         instructors: ["م. جورج ألكسندر", "م. ميادة إبراهيم"],
-        modes: ["مباشر تفاعلي (Live)", "مسجل (Recorded)"],
+        modes: ["أونلاين مباشر + تسجيلات المحاضرات"],
         isLiveOnly: false,
         image: "/images/courses/sketchup-landscape.webp",
         description:
@@ -214,7 +228,7 @@ export const trainingPageData = {
         title: "لوميون للإظهار المعماري",
         titleEn: "Lumion for Landscape Design",
         instructors: ["م. جورج ألكسندر"],
-        modes: ["مباشر تفاعلي (Live)", "مسجل (Recorded)"],
+        modes: ["أونلاين مباشر + تسجيلات المحاضرات"],
         isLiveOnly: false,
         image: "/images/courses/lumion-landscape.webp",
         description:
@@ -228,16 +242,16 @@ export const trainingPageData = {
       },
       {
         id: "3ds-max",
-        title: "ثري دي ماكس للاندسكيب",
+        title: "ثري دي ماكس للآندسكيب",
         titleEn: "3ds Max for Landscape Design",
         instructors: ["م. جورج ألكسندر"],
-        modes: ["مباشر تفاعلي (Live)", "مسجل (Recorded)"],
+        modes: ["أونلاين مباشر + تسجيلات المحاضرات"],
         isLiveOnly: false,
         image: "/images/courses/3ds-max-landscape.webp",
         description:
-          "النمذجة ثلاثية الأبعاد المتقدمة للكتل المعمارية والعناصر الخارجية وتضاريس اللاندسكيب المعقدة وإدارة المشاهد الضخمة.",
+          "النمذجة ثلاثية الأبعاد المتقدمة للكتل المعمارية والعناصر الخارجية وتضاريس اللآندسكيب المعقدة وإدارة المشاهد الضخمة.",
         topics: [
-          "النمذجة ثلاثية الأبعاد لعناصر اللاندسكيب والفرش",
+          "النمذجة ثلاثية الأبعاد لعناصر اللآندسكيب والفرش",
           "تشكيل التضاريس والمناسيب المعقدة بالموقع",
           "إدارة وتنظيم المشاهد والبلوكات الضخمة",
           "تجهيز المشهد والتكامل مع محركات الرندر",
@@ -245,10 +259,10 @@ export const trainingPageData = {
       },
       {
         id: "corona-renderer",
-        title: "كورونا رندر للاندسكيب",
+        title: "كورونا رندر للآندسكيب",
         titleEn: "Corona Renderer for Landscape",
         instructors: ["م. جورج ألكسندر"],
-        modes: ["مباشر تفاعلي (Live)", "مسجل (Recorded)"],
+        modes: ["أونلاين مباشر + تسجيلات المحاضرات"],
         isLiveOnly: false,
         image: "/images/courses/corona-renderer-landscape.webp",
         description:
@@ -262,10 +276,10 @@ export const trainingPageData = {
       },
       {
         id: "d5-render",
-        title: "D5 رندر للاندسكيب",
+        title: "D5 رندر للآندسكيب",
         titleEn: "D5 Render for Landscape",
         instructors: ["م. ميادة إبراهيم"],
-        modes: ["مباشر تفاعلي فقط (Live Only)"],
+        modes: ["أونلاين مباشر + تسجيلات المحاضرات"],
         isLiveOnly: true,
         image: "/images/courses/d5-render-official.webp",
         description:
@@ -289,13 +303,13 @@ export const trainingPageData = {
       name: "م. إسلام الشاعر",
       title: "المدير العام والمحاضر",
       catalogRole: "Manager & Instructor",
-      company: "المكتب الفني لأعمال اللاندسكيب",
+      company: "المكتب الفني لأعمال اللآندسكيب",
       image: "/images/team/eslam-elshaer.webp",
     },
-    deliveryBadge: "أونلاين مباشر تفاعلي فقط (Live Only)",
+    deliveryBadge: "أونلاين مباشر + تسجيلات المحاضرات",
     statsBadge: "+800 مشترك من أنحاء الوطن العربي",
     overview:
-      "نقدم دبلومة المكتب الفني الشاملة (TOD) كبرنامج تدريبي متكامل واحد يتناول 8 محاور رئيسية تغطي كافة المهارات والأعمال العملية المطلوبة لدى شركات مقاولات اللاندسكيب بغرض التأهيل للعمل داخل أو خارج جمهورية مصر العربية، بالتطبيق على مشاريع حقيقية شاملة الري والزراعة والهاردسكيب.",
+      "نقدم دبلومة المكتب الفني الشاملة (TOD) كبرنامج تدريبي متكامل واحد يتناول 8 محاور رئيسية تغطي كافة المهارات والأعمال العملية المطلوبة لدى شركات مقاولات اللآندسكيب بغرض التأهيل للعمل داخل أو خارج جمهورية مصر العربية، بالتطبيق على مشاريع حقيقية شاملة الري والزراعة والهاردسكيب.",
     curriculumNotice: "دبلومة هندسية كاملة وشاملة (كورس واحد متكامل) يتناول 8 محاور رئيسية لتغطية دورة حياة المشروع:",
     curriculum: [
       {
@@ -303,7 +317,7 @@ export const trainingPageData = {
         number: "01",
         title: "AutoCAD in Technical Office",
         titleAr: "أوتوكاد المكتب الفني",
-        description: "شرح عملي لبرنامج الأوتوكاد المتخصص في اللاندسكيب من الصفر، واحتراف أوامر الإخراج السريع والطبقات القياسية.",
+        description: "شرح عملي لبرنامج الأوتوكاد المتخصص في اللآندسكيب من الصفر، واحتراف أوامر الإخراج السريع والطبقات القياسية.",
         icon: "fa-pen-ruler",
       },
       {
@@ -335,7 +349,7 @@ export const trainingPageData = {
         number: "05",
         title: "Invoices & Contracts",
         titleAr: "المستخلصات والعقود",
-        description: "إعداد المستخلصات من الصفر وفهم نسب الصرف والاستقطاعات والدفعة المقدمة مع قراءة دقيقة لعقود اللاندسكيب ونماذج الفيديك.",
+        description: "إعداد المستخلصات من الصفر وفهم نسب الصرف والاستقطاعات والدفعة المقدمة مع قراءة دقيقة لعقود اللآندسكيب ونماذج الفيديك.",
         icon: "fa-file-invoice-dollar",
       },
       {
@@ -374,10 +388,10 @@ export const trainingPageData = {
       name: "م. خضر شعراوي",
       title: "محاضر شبكات الري",
       catalogRole: "Irrigation Instructor",
-      company: "المكتب الفني لأعمال اللاندسكيب",
+      company: "المكتب الفني لأعمال اللآندسكيب",
       image: "/images/team/khedr-shaarawy.webp",
     },
-    deliveryBadge: "أونلاين مباشر تفاعلي فقط (Live Only)",
+    deliveryBadge: "أونلاين مباشر + تسجيلات المحاضرات",
     statsBadge: "+200 مشترك من أنحاء الوطن العربي",
     overview:
       "برنامج شامل لتصميم شبكات الري الرئيسية والفرعية ومحطات الرفع والكابلات وكافة الحسابات الهيدروليكية الخاصة بالشبكة بالتطبيق على أقوى برامج وأدوات التصميم المطلوبة في سوق العمل، والتي تغطي كافة احتياجات مصمم الري من الصفر للاحتراف وبأفضل الأساليب المتبعة في المكاتب الفنية.",
@@ -426,11 +440,11 @@ export const trainingPageData = {
     eyebrow: "معرض التطبيقات العملية",
     heading: "من أعمال متدربينا",
     subtitle:
-      "نماذج حقيقية من مشاريع اللاندسكيب التي نفذها متدربونا خلال البرامج والدبلومات التدريبية.",
+      "نماذج حقيقية من مشاريع اللآندسكيب التي نفذها متدربونا خلال البرامج والدبلومات التدريبية.",
     ctaBadge: "أكثر من 200+ مشروع وتطبيق عملي من إنجاز مهندسينا ومتدربينا",
     ctaButton: "طلب نماذج إضافية من أعمال المتدربين",
     ctaWhatsappMsg:
-      "مرحباً المكتب الفني لأعمال اللاندسكيب، أود الاطلاع على مزيد من نماذج أعمال ومشروعات متدربي دورات اللاندسكيب",
+      "مرحباً المكتب الفني لأعمال اللآندسكيب، أود الاطلاع على مزيد من نماذج أعمال ومشروعات متدربي دورات اللآندسكيب",
     projectsRow1: [
       "/images/projects/1.webp",
       "/images/projects/4.webp",
@@ -493,8 +507,8 @@ export const trainingPageData = {
       {
         id: 2,
         image: "/images/reviews/review-2.png",
-        quote: "تقييم متميز لكورس اللاندسكيب والمتابعة المستمرة والإجابة على كافة التساؤلات داخل وخارج المحاضرات.",
-        highlight: "تصميم اللاندسكيب 2D & 3D",
+        quote: "تقييم متميز لكورس اللآندسكيب والمتابعة المستمرة والإجابة على كافة التساؤلات داخل وخارج المحاضرات.",
+        highlight: "تصميم اللآندسكيب 2D & 3D",
       },
       {
         id: 3,
@@ -529,7 +543,7 @@ export const trainingPageData = {
       {
         id: 8,
         image: "/images/reviews/review-8.png",
-        quote: "تجربة تعليمية مثمرة أهلتني مباشرة للتعامل مع مشروعات اللاندسكيب والمكتب الفني بثقة تامة.",
+        quote: "تجربة تعليمية مثمرة أهلتني مباشرة للتعامل مع مشروعات اللآندسكيب والمكتب الفني بثقة تامة.",
         highlight: "التطوير المهني الشامل",
       },
     ] as ReviewItem[],
@@ -538,7 +552,7 @@ export const trainingPageData = {
   cta: {
     title: "ابدأ رحلتك التدريبية معنا اليوم",
     description:
-      "انضم إلى أكثر من +8000 متدرب من جميع أنحاء الوطن العربي واكتسب المهارات العملية المطلوبة لسوق العمل في تصميم اللاندسكيب، شبكات الري، وأعمال المكتب الفني.",
+      "انضم إلى أكثر من +8000 متدرب من جميع أنحاء الوطن العربي واكتسب المهارات العملية المطلوبة لسوق العمل في تصميم اللآندسكيب، شبكات الري، وأعمال المكتب الفني.",
     whatsappNumber: "+201021481109",
     whatsappText: "تواصل عبر واتساب للاستفسار والحجز",
     contactHref: "/contact",

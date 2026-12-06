@@ -92,7 +92,7 @@ export default function IrrigationSection() {
               <div className="tod-cta-box d-flex flex-wrap align-items-center gap-3">
                 <a
                   href={`https://wa.me/201021481109?text=${encodeURIComponent(
-                    "مرحباً المكتب الفني لأعمال اللاندسكيب، أود الاستفسار والتسجيل في دبلومة تصميم شبكات الري مع م. خضر شعراوي"
+                    "مرحباً المكتب الفني لأعمال اللآندسكيب، أود الاستفسار والتسجيل في دبلومة تصميم شبكات الري مع م. خضر شعراوي"
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"

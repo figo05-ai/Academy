@@ -404,7 +404,7 @@ export default function StudentDashboardPage() {
         ) : data ? (
           <div className="student-dashboard-content">
             <PageHeader
-              eyebrow="المكتب الفني لأعمال اللاندسكيب • لوحة الطالب"
+              eyebrow="المكتب الفني لأعمال اللآندسكيب • لوحة الطالب"
               eyebrowIcon="fa-solid fa-graduation-cap"
               title="لوحة المتابعة الأكاديمية"
               description={`مرحباً بك، ${data.student.name}. تابع دفعاتك التدريبية، مواعيد المحاضرات، وشهاداتك المعتمدة.`}

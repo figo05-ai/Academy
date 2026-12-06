@@ -88,7 +88,7 @@ export default function CourseListPage() {
             </span>
             <h2 className="fw-bold mb-2">الدورات التدريبية المعتمدة</h2>
             <p className="text-muted mx-auto" style={{ maxWidth: "600px" }}>
-              استكشف الدورات الهندسية والبرامج المسجلة والتطبيقية في تصميم اللاندسكيب والمكتب الفني.
+              استكشف الدورات الهندسية والبرامج المسجلة والتطبيقية في تصميم اللآندسكيب والمكتب الفني.
             </p>
           </div>
 
@@ -229,7 +229,7 @@ export default function CourseListPage() {
                           overflow: "hidden",
                         }}
                       >
-                        {course.description || "دورة تدريبية متخصصة من أكاديمية المكتب الفني لأعمال اللاندسكيب."}
+                        {course.description || "دورة تدريبية متخصصة من أكاديمية المكتب الفني لأعمال اللآندسكيب."}
                       </p>
 
                       <div className="d-flex align-items-center justify-content-between pt-3 border-top mt-auto">
@@ -260,7 +260,7 @@ export default function CourseListPage() {
                 </span>
                 <h3 className="fw-bold mb-1">دبلومات وبرامج التدريب المهني</h3>
                 <p className="text-muted small mb-0">
-                  برامج ودبلومات تصميم اللاندسكيب وشبكات الري المعتمدة في الكتالوج التعريفي
+                  برامج ودبلومات تصميم اللآندسكيب وشبكات الري المعتمدة في الكتالوج التعريفي
                 </p>
               </div>
               <Link href="/training" className="btn btn-outline-dark rounded-pill px-4 btn-sm">

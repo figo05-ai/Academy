@@ -7,13 +7,14 @@ export interface Category {
   description: string;
   catalogSource: string;
   image: string;
+  href: string;
   icon?: React.ReactNode;
 }
 
 export const categoriesData: Category[] = [
   {
     id: "landscape-design",
-    title: "تصميم اللاندسكيب",
+    title: "تصميم اللآندسكيب",
     titleEn: "Landscape Design",
     description: "تصميم ثنائي وثلاثي الأبعاد، السوفت سكيب والهارد سكيب باستخدام برامج التصميم المتخصصة.",
     catalogSource: "Page 8 — Landscape Design Programs",
@@ -38,6 +39,7 @@ export const categoriesData: Category[] = [
         <path d="M12 6.5c1-0.8 2.2-0.8 3.2 0" />
       </svg>
     ),
+    href: "/training/landscape",
   },
   {
     id: "irrigation-design",
@@ -65,6 +67,7 @@ export const categoriesData: Category[] = [
         <path d="M4 15c0 1 .5 2.5 2 4" />
       </svg>
     ),
+    href: "/training/irrigation",
   },
   {
     id: "technical-office",
@@ -72,7 +75,7 @@ export const categoriesData: Category[] = [
     titleEn: "Technical Office Diploma",
     description: "دبلومة شاملة ومتكاملة (كورس متكامل يضم 8 محاور رئيسية) في المهارات العملية لأعمال المكتب الفني.",
     catalogSource: "Page 7 — Technical Office Diploma (TOD)",
-    image: "/images/categories/technical-office.jpg",
+    image: "/images/courses/technical-office-diploma.jpg",
     icon: (
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -94,6 +97,7 @@ export const categoriesData: Category[] = [
         <circle cx="12" cy="16" r="0.8" fill="currentColor" />
       </svg>
     ),
+    href: "/training/technical-office",
   },
   {
     id: "volunteer-programs",
@@ -120,5 +124,6 @@ export const categoriesData: Category[] = [
         <path d="M12 15v3" />
       </svg>
     ),
+    href: "/volunteer",
   },
 ];

@@ -939,7 +939,7 @@ class AcademyApiController extends Controller
                     'uuid' => $sub->uuid,
                     'project_title' => $approvedRevision?->project_title ?? 'مشروع التخرج المعتمد',
                     'student_name' => $sub->user?->name ?? 'متدرب متميز',
-                    'course_title' => $sub->round?->course?->title ?? 'دبلومة اللاندسكيب المتخصصة',
+                    'course_title' => $sub->round?->course?->title ?? 'دبلومة اللآندسكيب المتخصصة',
                     'round_number' => $sub->round?->round_number,
                     'published_at' => $sub->published_at?->toIso8601String(),
                     'cover_image' => $cover ? [
@@ -973,7 +973,7 @@ class AcademyApiController extends Controller
 
                 return [
                     'uuid' => 'legacy-' . $proj->id,
-                    'project_title' => 'مشروع تصميم لاندسكيب احترافي #' . $proj->id,
+                    'project_title' => 'مشروع تصميم لآندسكيب احترافي #' . $proj->id,
                     'student_name' => 'متدرب بأكاديمية المكتب الفني',
                     'course_title' => 'أعمال ودبلومات الأكاديمية السابقة',
                     'round_number' => 1,

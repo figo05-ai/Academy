@@ -75,29 +75,24 @@ export const navigationItems: NavItem[] = [
         children: [
           {
             id: "course-landscape",
-            title: "تصميم اللاندسكيب",
-            href: "/training#landscape",
+            title: "تصميم اللآندسكيب",
+            href: "/training/landscape",
           },
           {
             id: "course-irrigation",
             title: "تصميم شبكات الري",
-            href: "/training#irrigation",
+            href: "/training/irrigation",
           },
           {
             id: "course-diploma",
             title: "دبلومة المكتب الفني",
-            href: "/training#technical-office",
+            href: "/training/technical-office",
           },
-          // Note: Volunteer programs deferred from primary display; source data preserved below
-          /*
           {
             id: "course-volunteer",
-            title: "البرامج والمبادرات التطوعية",
-            disabled: true,
-            futureHref: "/courses/volunteer-programs",
-            badge: "قريباً",
+            title: "البرامج التطوعية",
+            href: "/volunteer",
           },
-          */
         ],
       },
       {
@@ -152,8 +147,13 @@ export const navigationItems: NavItem[] = [
     href: "/portfolio",
     children: [
       {
+        id: "design-services",
+        title: "خدمات التصميم",
+        href: "/portfolio#services",
+      },
+      {
         id: "design-landscape",
-        title: "تصميم اللاندسكيب",
+        title: "تصميم اللآندسكيب",
         href: "/portfolio#landscape",
       },
       {

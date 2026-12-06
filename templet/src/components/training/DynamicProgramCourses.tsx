@@ -35,10 +35,10 @@ interface DynamicProgramCoursesProps {
 }
 
 const DELIVERY_LABELS: Record<string, string> = {
-  live: "مباشر (Live)",
-  offline: "حضوري (Offline)",
-  recorded: "مسجل (Recorded)",
-  hybrid: "مباشر + مسجل (Hybrid)",
+  live: "أونلاين مباشر + تسجيلات المحاضرات",
+  offline: "حضوري",
+  recorded: "تسجيلات المحاضرات",
+  hybrid: "أونلاين مباشر + تسجيلات المحاضرات",
 };
 
 export default function DynamicProgramCourses({ program }: DynamicProgramCoursesProps) {
@@ -128,7 +128,7 @@ export default function DynamicProgramCourses({ program }: DynamicProgramCourses
 
                   <div className="d-flex align-items-center justify-content-between">
                     <span className="fw-bold" style={{ color: "#1F5E48" }}>
-                      {course.price > 0 ? `${course.price} ج.م` : "السعر عند الاستفسار"}
+                      {course.price > 0 ? `${course.price} ج.م` : ""}
                     </span>
                     <Link
                       href={`/single-course?id=${course.uuid}`}

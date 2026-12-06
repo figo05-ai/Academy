@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import { trainingPageData } from "@/data/training";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
@@ -11,12 +11,43 @@ export default function TraineeWorkSection() {
     sectionId: traineeWork.id,
   });
 
-  const allProjects = useMemo(
-    () => [...traineeWork.projectsRow1, ...traineeWork.projectsRow2],
-    [traineeWork.projectsRow1, traineeWork.projectsRow2]
-  );
+  const groups: Array<{
+    id: "landscape" | "irrigation" | "technical-office";
+    title: string;
+    rows: string[][];
+    empty: string;
+  }> = [
+    {
+      id: "landscape",
+      title: "أعمال تصميم اللآندسكيب",
+      rows: [traineeWork.projectsRow1, traineeWork.projectsRow2],
+      empty: "",
+    },
+    {
+      id: "irrigation",
+      title: "أعمال شبكات الري",
+      rows: [],
+      empty: "أعمال متدربي شبكات الري قيد الإضافة بعد اعتماد النماذج الرسمية.",
+    },
+    {
+      id: "technical-office",
+      title: "أعمال المكتب الفني",
+      rows: [],
+      empty: "أعمال متدربي المكتب الفني قيد الإضافة بعد اعتماد النماذج الرسمية.",
+    },
+  ];
+
+  const [activeGroupId, setActiveGroupId] = useState<"landscape" | "irrigation" | "technical-office">("landscape");
+  const activeGroup = groups.find((group) => group.id === activeGroupId) ?? groups[0];
+  const rows = activeGroup.rows;
+  const allProjects = rows.flat();
 
   const [selectedProjectIndex, setSelectedProjectIndex] = useState<number | null>(null);
+
+  const selectGroup = (groupId: "landscape" | "irrigation" | "technical-office") => {
+    setActiveGroupId(groupId);
+    setSelectedProjectIndex(null);
+  };
 
   const closeModal = useCallback(() => {
     setSelectedProjectIndex(null);
@@ -79,10 +110,35 @@ export default function TraineeWorkSection() {
           <h2 className="section-main-heading">{traineeWork.heading}</h2>
           <p className="section-lead-text mx-auto">{traineeWork.subtitle}</p>
         </div>
+
+        {/* Category tabs: landscape, irrigation, technical office */}
+        <div className="d-flex flex-wrap justify-content-center gap-2 mb-4" role="tablist" aria-label="مجموعات أعمال المتدربين">
+          {groups.map((group) => {
+            const active = group.id === activeGroupId;
+            return (
+              <button
+                key={group.id}
+                id={`trainee-tab-${group.id}`}
+                type="button"
+                role="tab"
+                aria-controls={`trainee-panel-${group.id}`}
+                aria-selected={active}
+                className={`btn btn-sm rounded-pill px-4 fw-semibold ${active ? "btn-success" : "btn-light border"}`}
+                style={active ? { backgroundColor: "#1F5E48", color: "#fff" } : { color: "#1F5E48", backgroundColor: "#fff" }}
+                onClick={() => selectGroup(group.id)}
+              >
+                {group.title}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Marquee Showcase Container (Full-width with edge gradient masks) */}
       <div
+        id={`trainee-panel-${activeGroupId}`}
+        role="tabpanel"
+        aria-labelledby={`trainee-tab-${activeGroupId}`}
         className={`trainee-gallery-marquee-container motion-reveal-up ${
           isRevealed ? "is_revealed" : ""
         }`}
@@ -90,98 +146,66 @@ export default function TraineeWorkSection() {
           transitionDelay: isRevealed ? "120ms" : "0ms",
         }}
       >
-        {/* Row 1: Right to Left (20 items + 20 duplicates for seamless loop) */}
-        <div
-          className="trainee-marquee-row mb-3 mb-md-4"
-          dir="ltr"
-          aria-label="معرض مشاريع اللاندسكيب - الصف الأول"
-        >
-          <div className="trainee-marquee-track track-scroll-left">
-            {[...traineeWork.projectsRow1, ...traineeWork.projectsRow1].map((img, idx) => {
-              const originalIndex = idx % traineeWork.projectsRow1.length;
-              return (
-                <div
-                  key={`row1-${idx}`}
-                  className="trainee-project-tile"
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setSelectedProjectIndex(originalIndex)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setSelectedProjectIndex(originalIndex);
-                    }
-                  }}
-                  aria-label={`معاينة مشروع لاندسكيب رقم ${originalIndex + 1}`}
-                >
-                  <div className="trainee-tile-img-box">
-                    <Image
-                      src={img}
-                      alt="مشروع لاندسكيب من أعمال متدربينا"
-                      width={320}
-                      height={190}
-                      className="trainee-project-img"
-                      loading="lazy"
-                    />
-                    <div className="trainee-tile-overlay">
-                      <span className="tile-zoom-badge">
-                        <i className="fas fa-magnifying-glass-plus me-1" aria-hidden="true"></i>
-                        <span>تكبير</span>
-                      </span>
-                    </div>
-                  </div>
+        {rows.length > 0 ? (
+          rows.map((row, rowIndex) => {
+            const offset = rows.slice(0, rowIndex).reduce((sum, current) => sum + current.length, 0);
+            return (
+              <div
+                key={`${activeGroupId}-row-${rowIndex}`}
+                className="trainee-marquee-row mb-3 mb-md-4"
+                dir="ltr"
+                aria-label={`${activeGroup.title} - الصف ${rowIndex + 1}`}
+              >
+                <div className={`trainee-marquee-track ${rowIndex % 2 === 0 ? "track-scroll-left" : "track-scroll-right"}`}>
+                  {[...row, ...row].map((img, idx) => {
+                    const originalIndex = offset + (idx % row.length);
+                    return (
+                      <div
+                        key={`${activeGroupId}-${rowIndex}-${idx}`}
+                        className="trainee-project-tile"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setSelectedProjectIndex(originalIndex)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setSelectedProjectIndex(originalIndex);
+                          }
+                        }}
+                        aria-label={`معاينة ${activeGroup.title} رقم ${originalIndex + 1}`}
+                      >
+                        <div className="trainee-tile-img-box">
+                          <Image
+                            src={img}
+                            alt={`${activeGroup.title} من أعمال متدربينا`}
+                            width={320}
+                            height={190}
+                            className="trainee-project-img"
+                            loading="lazy"
+                          />
+                          <div className="trainee-tile-overlay">
+                            <span className="tile-zoom-badge">
+                              <i className="fas fa-magnifying-glass-plus me-1" aria-hidden="true"></i>
+                              <span>تكبير</span>
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
+              </div>
+            );
+          })
+        ) : (
+          <div className="container py-5 text-center text-muted">
+            <div className="mb-3">
+              <i className="fas fa-folder-open fa-2x text-success" aria-hidden="true"></i>
+            </div>
+            <h3 className="h5 fw-bold mb-2" style={{ color: "#1F5E48" }}>أعمال المكتب الفني</h3>
+            <p className="mb-0">{activeGroup.empty}</p>
           </div>
-        </div>
-
-        {/* Row 2: Left to Right (20 items + 20 duplicates for seamless loop) */}
-        <div
-          className="trainee-marquee-row"
-          dir="ltr"
-          aria-label="معرض مشاريع اللاندسكيب - الصف الثاني"
-        >
-          <div className="trainee-marquee-track track-scroll-right">
-            {[...traineeWork.projectsRow2, ...traineeWork.projectsRow2].map((img, idx) => {
-              const originalIndex =
-                traineeWork.projectsRow1.length + (idx % traineeWork.projectsRow2.length);
-              return (
-                <div
-                  key={`row2-${idx}`}
-                  className="trainee-project-tile"
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setSelectedProjectIndex(originalIndex)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setSelectedProjectIndex(originalIndex);
-                    }
-                  }}
-                  aria-label={`معاينة مشروع لاندسكيب رقم ${originalIndex + 1}`}
-                >
-                  <div className="trainee-tile-img-box">
-                    <Image
-                      src={img}
-                      alt="مشروع لاندسكيب من أعمال متدربينا"
-                      width={320}
-                      height={190}
-                      className="trainee-project-img"
-                      loading="lazy"
-                    />
-                    <div className="trainee-tile-overlay">
-                      <span className="tile-zoom-badge">
-                        <i className="fas fa-magnifying-glass-plus me-1" aria-hidden="true"></i>
-                        <span>تكبير</span>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Gallery Bottom Verification Badge & Clean Action CTA */}
@@ -239,7 +263,7 @@ export default function TraineeWorkSection() {
                   مشروع {selectedProjectIndex + 1} من {allProjects.length}
                 </span>
                 <span className="lightbox-tag text-muted small d-none d-sm-inline">
-                  أعمال متدربي اللاندسكيب
+                  {activeGroup.title}
                 </span>
               </div>
 
@@ -267,7 +291,7 @@ export default function TraineeWorkSection() {
               <div className="lightbox-img-wrapper mx-auto">
                 <Image
                   src={allProjects[selectedProjectIndex]}
-                  alt={`مشروع لاندسكيب رقم ${selectedProjectIndex + 1}`}
+                  alt={`مشروع لآندسكيب رقم ${selectedProjectIndex + 1}`}
                   width={1100}
                   height={620}
                   className="trainee-lightbox-img rounded-3 shadow-lg"
@@ -288,7 +312,7 @@ export default function TraineeWorkSection() {
             {/* Modal Footer Caption */}
             <div className="trainee-lightbox-footer text-center mt-3">
               <p className="lightbox-caption text-white-50 small mb-0">
-                مشروع تطبيقي معتمد تم تنفيذه وإخراجه بواسطة متدربينا ضمن برامج تصميم اللاندسكيب والإظهار المعماري
+                مشروع تطبيقي معتمد تم تنفيذه وإخراجه بواسطة متدربينا ضمن برامج الأكاديمية
               </p>
             </div>
           </div>

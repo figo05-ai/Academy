@@ -29,7 +29,7 @@ const WHY_CHOOSE_US_FEATURES: WhyChooseUsFeature[] = [
     id: "experience-professionalism",
     title: "3. خبرة واحترافية",
     description:
-      "فريق عمل من المتخصصين والخبراء في مجال تصميم اللاندسكيب وشبكات الري، يجمع بين الخبرة الهندسية والرؤية الإبداعية.",
+      "فريق عمل من المتخصصين والخبراء في مجال تصميم اللآندسكيب وشبكات الري، يجمع بين الخبرة الهندسية والرؤية الإبداعية.",
     icon: "fa-award",
   },
   {
@@ -94,8 +94,8 @@ export default function WhyChooseUsSection() {
               الواقع.
             </p>
             <p className="about-section-subtitle text-muted mx-auto mb-0">
-              في المكتب الفني لأعمال اللاندسكيب بنقدم لك تجربة تصميم متكاملة في
-              مجال تصميم اللاندسكيب وشبكات الري، وده من خلال مجموعة من المميزات:
+              في المكتب الفني لأعمال اللآندسكيب بنقدم لك تجربة تصميم متكاملة في
+              مجال تصميم اللآندسكيب وشبكات الري، وده من خلال مجموعة من المميزات:
             </p>
           </div>
         </div>
@@ -155,7 +155,7 @@ export default function WhyChooseUsSection() {
                 في المقام الأول.
               </p>
               <div className="mb-4">
-                <div className="fw-bold">المكتب الفني لأعمال اللاندسكيب</div>
+                <div className="fw-bold">المكتب الفني لأعمال اللآندسكيب</div>
                 <div className="text-muted small" dir="ltr">
                   Your Vision, Our Engineering Expertise.
                 </div>

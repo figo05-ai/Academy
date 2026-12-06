@@ -65,17 +65,10 @@ export default function InstructorCoursesList({
                     className="course-card-img"
                   />
                   <div className="course-card-mode-badge position-absolute top-0 end-0 m-3">
-                    {course.isLiveOnly ? (
-                      <span className="badge-live-only d-inline-flex align-items-center">
-                        <span>مباشر تفاعلي فقط (Live Only)</span>
-                        <span className="live-dot me-2" aria-hidden="true"></span>
-                      </span>
-                    ) : (
-                      <span className="badge-live-recorded d-inline-flex align-items-center">
-                        <span>مباشر ومسجل</span>
-                        <i className="fas fa-video me-2" aria-hidden="true"></i>
-                      </span>
-                    )}
+                    <span className="badge-live-recorded d-inline-flex align-items-center">
+                      <span>أونلاين مباشر + تسجيلات المحاضرات</span>
+                      <i className="fas fa-video me-2" aria-hidden="true"></i>
+                    </span>
                   </div>
                 </div>
 

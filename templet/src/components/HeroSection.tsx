@@ -13,18 +13,18 @@ export default function HeroSection() {
               <div className="hero-eyebrow-wrap mb-3">
                 <span className="hero-eyebrow-badge">
                   <i className="fas fa-leaf ms-2" aria-hidden="true"></i>
-                  المكتب الفني لأعمال اللاندسكيب
+                  المكتب الفني لأعمال اللآندسكيب
                 </span>
               </div>
 
               {/* Main Heading */}
               <h1 className="hero-title">
-                تدريب احترافي وتصميم متخصص في مجال اللاندسكيب
+                تدريب احترافي وتصميم متخصص في مجال اللآندسكيب
               </h1>
 
               {/* Supporting Paragraph */}
               <p className="hero-description">
-                نقدم خدمات التدريب الاحترافي للمهندسين والشركات لرفع كفاءتهم وتأهيلهم في مجال اللاندسكيب، إلى جانب خدمات التصميم عن بُعد باستخدام أحدث البرامج، مع الالتزام بأعلى معايير الجودة.
+                نقدم خدمات التدريب الاحترافي للمهندسين والشركات لرفع كفاءتهم وتأهيلهم في مجال اللآندسكيب، إلى جانب خدمات التصميم عن بُعد باستخدام أحدث البرامج، مع الالتزام بأعلى معايير الجودة.
               </p>
 
               {/* CTA Action Buttons */}
@@ -33,7 +33,7 @@ export default function HeroSection() {
                   <span>استكشف برامج التدريب</span>
                   <i className="fas fa-arrow-left ms-2" aria-hidden="true"></i>
                 </Link>
-                <Link href="/contact" className="hero-btn-secondary">
+                <Link href="/portfolio#services" className="hero-btn-secondary">
                   <span>خدمات التصميم</span>
                   <i className="fas fa-chevron-left ms-2" aria-hidden="true"></i>
                 </Link>
@@ -111,7 +111,7 @@ export default function HeroSection() {
               <div className="hero-portrait-wrap">
                 <Image
                   src="/images/eslam-elshaer-hero.png"
-                  alt="م. إسلام الشاعر - المكتب الفني لأعمال اللاندسكيب"
+                  alt="م. إسلام الشاعر - المكتب الفني لأعمال اللآندسكيب"
                   width={560}
                   height={560}
                   className="hero-portrait-img"
@@ -124,8 +124,8 @@ export default function HeroSection() {
                     <i className="fas fa-certificate"></i>
                   </div>
                   <div className="hero-trust-text">
-                    <span className="hero-trust-title">خبرة واعتماد هندسي</span>
-                    <span className="hero-trust-sub">معايير لاندسكيب احترافية</span>
+                    <span className="hero-trust-title">رؤية هندسية بإشراف مهندس إسلام الشاعر</span>
+                    <span className="hero-trust-sub">معايير لآندسكيب احترافية</span>
                   </div>
                 </div>
               </div>

@@ -7,7 +7,7 @@ import type { PortfolioImageItem } from "@/components/portfolio/PortfolioLightbo
 export const metadata: Metadata = {
   title: "سابقة أعمالنا | Landscape Technical Office",
   description:
-    "اكتشف مجموعة من أعمالنا في تصميم اللاندسكيب وشبكات الري - Landscape Technical Office",
+    "اكتشف مجموعة من أعمالنا في تصميم اللآندسكيب وشبكات الري - Landscape Technical Office",
 };
 
 const SUPPORTED_EXTENSIONS = new Set([".webp", ".png", ".jpg", ".jpeg", ".avif", ".gif"]);

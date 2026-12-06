@@ -122,7 +122,7 @@ export default function CourseClassificationFields({
             }
           >
             <option value="">اختر برنامج التدريب...</option>
-            <option value="landscape_design">برامج تصميم اللاندسكيب</option>
+            <option value="landscape_design">برامج تصميم اللآندسكيب</option>
             <option value="technical_office_diploma">دبلومة المكتب الفني</option>
             <option value="irrigation">برنامج تصميم شبكات الري</option>
           </select>
@@ -146,9 +146,9 @@ export default function CourseClassificationFields({
               })
             }
           >
-            <option value="live">مباشر (Live)</option>
+            <option value="live">أونلاين مباشر + تسجيلات المحاضرات</option>
             <option value="offline">حضوري (Offline)</option>
-            <option value="recorded">مسجل (Recorded)</option>
+            <option value="recorded">تسجيلات المحاضرات</option>
             <option value="hybrid">مدمج (Hybrid)</option>
           </select>
         </div>

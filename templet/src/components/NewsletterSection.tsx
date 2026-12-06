@@ -39,10 +39,10 @@ export default function NewsletterSection() {
           <div className="row align-items-center gy-4" dir="rtl">
             {/* Right Column: Title & Description */}
             <div className={`col-lg-7 col-md-12 text-center text-lg-end contact_cta_text_col ${isVisible ? "is_revealed" : ""}`}>
-              <span className="contact_cta_eyebrow">المكتب الفني لأعمال اللاندسكيب</span>
+              <span className="contact_cta_eyebrow">المكتب الفني لأعمال اللآندسكيب</span>
               <h2 className="contact_cta_heading">تواصل معنا</h2>
               <p className="contact_cta_description mb-0">
-                تعرف على برامجنا التدريبية وخدمات التصميم المتخصصة في مجال اللاندسكيب.
+                تعرف على برامجنا التدريبية وخدمات التصميم المتخصصة في مجال اللآندسكيب.
               </p>
             </div>
 

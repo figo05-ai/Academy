@@ -16,10 +16,10 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: ToolDetailPageProps): Promise<Metadata> {
   const { slug } = await params;
   const tool = await fetchPublicTool(slug);
-  if (!tool) return { title: "الأداة غير موجودة — المكتب الفني لأعمال اللاندسكيب" };
+  if (!tool) return { title: "الأداة غير موجودة — المكتب الفني لأعمال اللآندسكيب" };
 
   return {
-    title: `${tool.title} (${tool.subtitle}) — المكتب الفني لأعمال اللاندسكيب`,
+    title: `${tool.title} (${tool.subtitle}) — المكتب الفني لأعمال اللآندسكيب`,
     description: tool.seo?.description || tool.description,
   };
 }

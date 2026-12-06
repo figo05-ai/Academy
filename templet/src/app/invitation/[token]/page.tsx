@@ -153,7 +153,7 @@ export default function InvitationPage({
                       }}
                     >
                       <i className="fa-solid fa-graduation-cap"></i>
-                      المكتب الفني لأعمال اللاندسكيب • دعوة رسمية معتمدة
+                      المكتب الفني لأعمال اللآندسكيب • دعوة رسمية معتمدة
                     </span>
 
                     <h2 className="fw-black mb-2" style={{ color: "var(--brand-primary)" }}>

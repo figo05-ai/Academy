@@ -87,7 +87,7 @@ export default function InstructorProfileHero({
                 <div className="metric-item d-flex align-items-center">
                   <i className="fas fa-building text-emerald me-2" aria-hidden="true"></i>
                   <span className="text-muted small">الجهة:</span>
-                  <span className="fw-bold ms-1 small">المكتب الفني لأعمال اللاندسكيب</span>
+                  <span className="fw-bold ms-1 small">المكتب الفني لأعمال اللآندسكيب</span>
                 </div>
                 <div className="metric-item d-flex align-items-center">
                   <i className="fas fa-book-bookmark text-emerald me-2" aria-hidden="true"></i>

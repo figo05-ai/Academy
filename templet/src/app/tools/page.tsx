@@ -8,7 +8,7 @@ import ToolsHashScroll from "@/components/tools/ToolsHashScroll";
 import { fetchPublicTools } from "@/lib/tools";
 
 export const metadata: Metadata = {
-  title: "الأدوات الهندسية — المكتب الفني لأعمال اللاندسكيب",
+  title: "الأدوات الهندسية — المكتب الفني لأعمال اللآندسكيب",
   description:
     "استكشف الأدوات والبرمجيات الهندسية المتاحة للمساعدة في أعمال التصميم والمكتب الفني: أدوات AutoCAD، أدوات SketchUp، وأدوات 3ds Max.",
 };

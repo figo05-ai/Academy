@@ -61,10 +61,10 @@ interface CourseDetails {
 }
 
 const DELIVERY_LABELS: Record<string, string> = {
-  live: "مباشر (Live)",
-  offline: "حضوري (Offline)",
-  recorded: "مسجل (Recorded)",
-  hybrid: "مباشر + مسجل (Hybrid)",
+  live: "أونلاين مباشر + تسجيلات المحاضرات",
+  offline: "حضوري",
+  recorded: "تسجيلات المحاضرات",
+  hybrid: "أونلاين مباشر + تسجيلات المحاضرات",
 };
 
 const TOPIC_MARKERS = ["محاور الدبلومة الثمانية:", "المحاور الرئيسية:", "محاور الباقة:"];
@@ -438,7 +438,7 @@ function CourseContent() {
                             </h5>
                             <div className="d-flex justify-content-between align-items-center small text-muted pt-2 border-top">
                               <span className="fw-bold" style={{ color: "var(--brand-action)" }}>
-                                {related.price > 0 ? `${related.price} ج.م` : "السعر عند الاستفسار"}
+                                {related.price > 0 ? `${related.price} ج.م` : ""}
                               </span>
                               <span className="text-success fw-bold">التفاصيل</span>
                             </div>
@@ -458,9 +458,11 @@ function CourseContent() {
                 style={{ backgroundColor: "#ffffff", border: "1px solid var(--border-color)", top: "100px" }}
               >
                 <div className="d-flex justify-content-between align-items-baseline mb-3">
-                  <h2 className="fw-black mb-0" style={{ color: "var(--brand-action)" }}>
-                    {course.price > 0 ? `${course.price} ج.م` : "السعر عند الاستفسار"}
-                  </h2>
+                  {course.price > 0 && (
+                    <h2 className="fw-black mb-0" style={{ color: "var(--brand-action)" }}>
+                      {course.price} ج.م
+                    </h2>
+                  )}
                   {course.is_enrolled && (
                     <span className="badge bg-success text-white px-2.5 py-1.5 rounded-pill small fw-bold">
                       <i className="fa-solid fa-circle-check me-1"></i> أنت مشترك بالفعل
