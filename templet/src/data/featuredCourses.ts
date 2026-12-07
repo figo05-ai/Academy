@@ -8,6 +8,8 @@ export interface FeaturedCourse {
   image: string;
   href: string;
   isAvailable?: boolean;
+  /** Stable title keywords used to resolve the live course UUID and image. */
+  matchKeywords?: string[];
 }
 
 export const featuredCourses: FeaturedCourse[] = [
@@ -21,6 +23,7 @@ export const featuredCourses: FeaturedCourse[] = [
     image: "/images/courses/technical-office-diploma.jpg",
     isAvailable: true,
     href: "/training/technical-office",
+    matchKeywords: ["دبلومة المكتب الفني"],
   },
   {
     id: "autocad-2d-landscape",
@@ -32,6 +35,7 @@ export const featuredCourses: FeaturedCourse[] = [
     image: "/images/courses/autocad-2d-render.webp",
     isAvailable: true,
     href: "/training/landscape",
+    matchKeywords: ["أوتوكاد"],
   },
   {
     id: "sketchup-lumion-landscape",
@@ -65,6 +69,7 @@ export const featuredCourses: FeaturedCourse[] = [
     image: "/images/courses/irrigation-core-package.jpg",
     isAvailable: true,
     href: "/training/irrigation",
+    matchKeywords: ["الباقة الأساسية"],
   },
   {
     id: "irrigation-master-package",
@@ -76,5 +81,6 @@ export const featuredCourses: FeaturedCourse[] = [
     image: "/images/courses/irrigation-master-package.jpg",
     isAvailable: true,
     href: "/training/irrigation",
+    matchKeywords: ["باقة الاحتراف"],
   },
 ];

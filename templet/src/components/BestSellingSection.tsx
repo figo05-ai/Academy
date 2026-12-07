@@ -4,10 +4,46 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { featuredCourses } from "@/data/featuredCourses";
+import { apiRequest } from "@/lib/api";
+
+interface LiveCourse {
+  uuid: string;
+  title: string;
+  image_url: string | null;
+}
+
+/** Normalize Arabic letters so production titles and static catalog labels can be compared. */
+function normalizeArabic(value: string): string {
+  return value
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه");
+}
 
 export default function BestSellingSection() {
   const sectionRef = useRef<HTMLElement>(null);
   const [isVisible, setIsVisible] = useState(false);
+  const [liveCourses, setLiveCourses] = useState<LiveCourse[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    apiRequest<{ success: boolean; data: LiveCourse[] }>("/v1/courses")
+      .then((response) => {
+        const courses = response.data?.data;
+        if (!cancelled && response.ok && Array.isArray(courses)) {
+          setLiveCourses(courses);
+        }
+      })
+      .catch(() => {
+        // Keep the curated static cards when the live catalogue is unavailable.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const currentRef = sectionRef.current;
@@ -34,6 +70,31 @@ export default function BestSellingSection() {
     };
   }, []);
 
+  const resolvedCourses = featuredCourses.map((course) => {
+    if (!course.matchKeywords?.length) {
+      return { course, isLive: false };
+    }
+
+    const keywords = course.matchKeywords.map(normalizeArabic);
+    const liveMatch = liveCourses.find((candidate) => {
+      const title = normalizeArabic(candidate.title || "");
+      return keywords.every((keyword) => title.includes(keyword));
+    });
+
+    if (!liveMatch) {
+      return { course, isLive: false };
+    }
+
+    return {
+      course: {
+        ...course,
+        image: liveMatch.image_url || course.image,
+        href: `/single-course?id=${liveMatch.uuid}`,
+      },
+      isLive: true,
+    };
+  });
+
   return (
     <section
       id="featured-courses"
@@ -53,7 +114,7 @@ export default function BestSellingSection() {
 
         {/* 6 Featured Course Cards Grid: 3x2 Desktop, 2x3 Tablet, 1x6 Mobile */}
         <div className="row g-4 featured_courses_grid" dir="rtl">
-          {featuredCourses.map((course, index) => (
+          {resolvedCourses.map(({ course, isLive }, index) => (
             <div
               key={course.id}
               className="col-xl-4 col-lg-4 col-md-6 col-12 d-flex"
@@ -75,6 +136,7 @@ export default function BestSellingSection() {
                     className="featured_course_img"
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                     priority={index < 3}
+                    unoptimized={isLive}
                   />
                 </div>
 

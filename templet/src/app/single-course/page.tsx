@@ -4,7 +4,7 @@ import { useEffect, useState, Suspense } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Breadcrumb from "@/components/Breadcrumb";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { apiRequest } from "@/lib/api";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
@@ -60,6 +60,16 @@ interface CourseDetails {
   sessions: SessionItem[];
 }
 
+// Older static homepage cards used local-development UUIDs. Keep those
+// bookmarks usable by routing them to the matching stable pathway page when
+// the requested course UUID no longer exists.
+const LEGACY_COURSE_ROUTES: Record<string, string> = {
+  "b806ac83-fbea-4bc6-a936-4d6b1545a30f": "/training/technical-office",
+  "ff718322-608c-435e-a050-2a49c1912712": "/training/landscape",
+  "dbdb3b82-596c-4873-a203-5e4afc24c964": "/training/irrigation",
+  "ace32a20-3171-4629-a5a0-27b89300d5bd": "/training/irrigation",
+};
+
 const DELIVERY_LABELS: Record<string, string> = {
   live: "أونلاين مباشر + تسجيلات المحاضرات",
   offline: "حضوري",
@@ -89,6 +99,7 @@ function parseCourseContent(description: string): { intro: string; topics: strin
 function CourseContent() {
   const searchParams = useSearchParams();
   const courseId = searchParams.get("id") || "";
+  const router = useRouter();
   const { user } = useAuth();
 
   const [loading, setLoading] = useState(true);
@@ -105,17 +116,22 @@ function CourseContent() {
         if (res.ok && res.data?.course) {
           setCourse(res.data.course);
         } else {
+          const legacyDestination = LEGACY_COURSE_ROUTES[targetId];
+          if (legacyDestination && (res.status === 404 || !res.data?.course)) {
+            router.replace(legacyDestination);
+            return;
+          }
           setErrorMsg(res.message || "تعذر تحميل تفاصيل الدورة.");
         }
-      } catch (err: any) {
-        setErrorMsg(err?.message || "تعذر تحميل تفاصيل الدورة.");
+      } catch (err: unknown) {
+        setErrorMsg(err instanceof Error ? err.message : "تعذر تحميل تفاصيل الدورة.");
       } finally {
         setLoading(false);
       }
     };
 
     fetchCourse();
-  }, [courseId]);
+  }, [courseId, router]);
 
   if (loading) {
     return (
