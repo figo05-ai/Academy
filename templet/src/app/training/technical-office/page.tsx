@@ -4,6 +4,7 @@ import Footer from "@/components/Footer";
 import PathwayHero from "@/components/training/PathwayHero";
 import PathwayNav from "@/components/training/PathwayNav";
 import TechnicalOfficeSection from "@/components/training/TechnicalOfficeSection";
+import DiplomaBrochureSection from "@/components/training/DiplomaBrochureSection";
 import TrainingCta from "@/components/training/TrainingCta";
 
 export const metadata: Metadata = {
@@ -23,6 +24,7 @@ export default function TechnicalOfficePathwayPage() {
       />
       <PathwayNav active="technical-office" />
       <TechnicalOfficeSection />
+      <DiplomaBrochureSection />
       <TrainingCta />
       <Footer />
     </main>

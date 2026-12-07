@@ -333,3 +333,6 @@ public/storage
 # Phase 10E — private legal document originals (never commit or serve)
 /storage/Commercial-register.webp
 /storage/Tax-card.webp
+
+# Phase 10G — private source brochure original (public copy is under templet/public/documents)
+/storage/Landscape_Technical_Office_Diploma_Brochure - 01.pdf
