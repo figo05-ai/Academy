@@ -252,10 +252,114 @@ Required production data operation (not executed):
 
 ---
 
-## 8. Safety confirmation
+## 8. Safety confirmation (during the local implementation)
 
-- Local project only.
-- No production deployment, restart, DNS change or production database write.
+- Local project only during implementation.
+- No production deployment, restart, DNS change or production database write during implementation; the later owner-requested push is documented in §9.
 - No seeders, `migrate:fresh`, `db:wipe` or destructive operations.
 - No Git commit, push or PR.
 - No English `Landscape` term, URL, route, slug, API endpoint, variable, class or column name changed.
+
+---
+
+## 9. Post-report deployment update (2026-12-06)
+
+After this local report was written, the owner requested a push to `main`.
+
+- Commit pushed: `08c8062` (`e7f3042..08c8062`)
+- CI/CD: all build, test, audit, Trivy and image jobs passed.
+- The first deploy attempt hit a transient `fetch failed` health check and rolled back automatically.
+- A rerun of the failed deployment job completed successfully.
+- Live public routes now return 200:
+  `/`, `/training`, `/training/landscape`, `/training/irrigation`,
+  `/training/technical-office`, `/volunteer`, `/portfolio`, `/about`, `/contact`.
+
+The live **static UI** is using the new spelling. However, the production database still contains the old spelling in dynamic course titles/descriptions. Live browser checks after deployment found:
+
+- `/training/landscape`: 14 old / 11 new occurrences
+- `/training/technical-office`: 2 old / 10 new
+- `/course-list`: 10 old / 12 new
+
+No production database update was executed. The production data operation described in §7 is still required before dynamic course cards are fully consistent. A backup is mandatory before that update.
+
+
+---
+
+## 10. Reviewed production data procedure (prepared, not executed)
+
+This procedure is for the production database only after the release is deployed and the owner approves a maintenance window. It has **not** been executed against production.
+
+### 10.1 Preconditions
+
+1. Confirm production still contains the old spelling in the affected fields.
+2. Take a full database backup immediately before the update.
+3. Confirm no newer production edits would be overwritten; the `REPLACE()` statements only change rows containing the exact old substring.
+4. Do not run `migrate:fresh`, `db:wipe`, seeders or any schema change.
+
+### 10.2 Backup
+
+```bash
+mysqldump --single-transaction --routines --triggers \
+  -h <host> -u <user> -p <database> \
+  > phase10c-pre-update-$(date +%Y%m%d-%H%M%S).sql
+```
+
+Keep the dump outside the web root and outside Git.
+
+### 10.3 Idempotent data update
+
+The single replacement covers the approved forms because `اللاندسكيب`, `للاندسكيب`, `واللاندسكيب` and `لاندسكيبنج` all contain `لاندسكيب`. Running it twice is safe: `لآندسكيب` does not contain `لاندسكيب`.
+
+```sql
+START TRANSACTION;
+
+UPDATE courses
+SET title = REPLACE(title, 'لاندسكيب', 'لآندسكيب'),
+    description = REPLACE(description, 'لاندسكيب', 'لآندسكيب')
+WHERE title LIKE '%لاندسكيب%' OR description LIKE '%لاندسكيب%';
+
+UPDATE course_topics
+SET title = REPLACE(title, 'لاندسكيب', 'لآندسكيب'),
+    description = REPLACE(description, 'لاندسكيب', 'لآندسكيب')
+WHERE title LIKE '%لاندسكيب%' OR description LIKE '%لاندسكيب%';
+
+UPDATE instructors
+SET title = REPLACE(title, 'لاندسكيب', 'لآندسكيب')
+WHERE title LIKE '%لاندسكيب%';
+
+UPDATE tools
+SET short_description_ar = REPLACE(short_description_ar, 'لاندسكيب', 'لآندسكيب'),
+    description_ar = REPLACE(description_ar, 'لاندسكيب', 'لآندسكيب')
+WHERE short_description_ar LIKE '%لاندسكيب%' OR description_ar LIKE '%لاندسكيب%';
+
+UPDATE tool_features
+SET title_ar = REPLACE(title_ar, 'لاندسكيب', 'لآندسكيب')
+WHERE title_ar LIKE '%لاندسكيب%';
+
+COMMIT;
+```
+
+### 10.4 Verification
+
+```sql
+SELECT 'courses' AS table_name, COUNT(*) AS remaining FROM courses
+WHERE title LIKE '%لاندسكيب%' OR description LIKE '%لاندسكيب%'
+UNION ALL
+SELECT 'course_topics', COUNT(*) FROM course_topics
+WHERE title LIKE '%لاندسكيب%' OR description LIKE '%لاندسكيب%'
+UNION ALL
+SELECT 'instructors', COUNT(*) FROM instructors
+WHERE title LIKE '%لاندسكيب%'
+UNION ALL
+SELECT 'tools', COUNT(*) FROM tools
+WHERE short_description_ar LIKE '%لاندسكيب%' OR description_ar LIKE '%لاندسكيب%'
+UNION ALL
+SELECT 'tool_features', COUNT(*) FROM tool_features
+WHERE title_ar LIKE '%لاندسكيب%';
+```
+
+Expected result: `0` for every row.
+
+### 10.5 Rollback
+
+If verification fails, restore the full pre-update dump taken in 10.2. Restoring the dump returns the affected tables to their exact pre-update values, including any rows that were edited between backup and update. Do not attempt a reverse `REPLACE()` on production without a backup, because it could alter text that already used the approved spelling before the update.

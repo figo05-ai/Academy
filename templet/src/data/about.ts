@@ -93,25 +93,29 @@ export const aboutCompanyData = {
   legal: {
     id: "legal",
     heading: "أوراقنا القانونية",
-    officialStatus: "الشركة مسجلة رسمياً؛ النسخ العامة من المستندات قيد الاعتماد والنشر.",
+    officialStatus: "الشركة مسجلة رسمياً — يمكنك الاطلاع على مستنداتها الرسمية.",
     documents: [
       {
         id: "commercial-registry",
         title: "السجل التجاري",
-        badge: "بانتظار الاعتماد",
-        fileUrl: null,
-        description:
-          "مسجل رسمياً بالسجل التجاري ومعتمد لدى الجهات المختصة لممارسة الأعمال الهندسية والاستشارية والتدريب.",
+        description: "الاطلاع على مستند السجل التجاري الخاص بالشركة.",
         icon: "fa-building-columns",
+        image: "/images/legal/commercial-register.webp",
+        imageWidth: 1096,
+        imageHeight: 720,
+        imageAlt:
+          "صورة مستند السجل التجاري الخاص بالمكتب الفني لأعمال اللآندسكيب",
       },
       {
         id: "tax-card",
         title: "البطاقة الضريبية",
-        badge: "بانتظار الاعتماد",
-        fileUrl: null,
-        description:
-          "ملف ضريبي مسجل ومعتمد بمصلحة الضرائب المصرية بما يضمن المعاملات المالية والتعاقدية الرسمية.",
+        description: "الاطلاع على البطاقة الضريبية الخاصة بالشركة.",
         icon: "fa-file-invoice",
+        image: "/images/legal/tax-card.webp",
+        imageWidth: 582,
+        imageHeight: 361,
+        imageAlt:
+          "صورة البطاقة الضريبية الخاصة بالمكتب الفني لأعمال اللآندسكيب",
       },
     ],
   },
@@ -122,7 +126,7 @@ export const aboutCompanyData = {
     phone: "+20 108 0537 163",
     phoneRaw: "+201080537163",
     whatsappUrl: "https://wa.me/201080537163",
-    email: "info@landscape-technical-office.com",
+    email: "info@landscape-tech-office.com",
     facebookUrl: "https://www.facebook.com/share/SfbS4QdjGewaYpCW/",
     contactPageHref: "/contact",
   },

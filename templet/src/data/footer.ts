@@ -23,7 +23,7 @@ export const footerCompanyInfo = {
   whatsappUrl: "https://wa.me/201080537163",
   whatsappCommunityUrl: "https://chat.whatsapp.com/C891jJY2quAAglD0Fk5eib",
   telegramUrl: "https://t.me/LandscapeTechOffice",
-  email: "info@landscape-technical-office.com",
+  email: "info@landscape-tech-office.com",
   facebookUrl: "https://www.facebook.com/share/SfbS4QdjGewaYpCW/",
 };
 

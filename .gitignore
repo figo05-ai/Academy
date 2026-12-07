@@ -329,3 +329,7 @@ academy-db.sql
 public/storage
 
 *.zip
+
+# Phase 10E — private legal document originals (never commit or serve)
+/storage/Commercial-register.webp
+/storage/Tax-card.webp
