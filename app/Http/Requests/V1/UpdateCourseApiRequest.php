@@ -24,6 +24,7 @@ class UpdateCourseApiRequest extends FormRequest
             'delivery_mode' => 'nullable|in:live,offline,recorded,hybrid',
             'has_digital_content' => 'nullable|boolean',
             'is_published' => 'nullable|boolean',
+            'is_featured' => 'nullable|boolean',
             'instructor_ids' => 'nullable|array',
             'instructor_ids.*' => 'integer|exists:instructors,id',
             'topics' => 'nullable|array',

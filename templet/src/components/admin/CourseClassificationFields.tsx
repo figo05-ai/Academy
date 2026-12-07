@@ -6,6 +6,7 @@ export interface CourseClassificationState {
   delivery_mode: "" | "live" | "offline" | "recorded" | "hybrid";
   has_digital_content: boolean;
   is_published: boolean;
+  is_featured: boolean;
   instructor_ids: number[];
 }
 
@@ -190,6 +191,28 @@ export default function CourseClassificationFields({
               aria-hidden="true"
             ></i>
             <span>{value.is_published ? "منشور للجمهور" : "مسودة (مخفي)"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onChange({ ...value, is_featured: !value.is_featured })}
+            className="btn btn-sm rounded-pill px-3 py-2 d-inline-flex align-items-center gap-2 border"
+            style={{
+              backgroundColor: value.is_featured ? "#FFF7E6" : "#FFFFFF",
+              borderColor: value.is_featured ? "#F59E0B" : "#DEE2E6",
+              color: value.is_featured ? "#92400E" : "#2C3E35",
+              fontWeight: 600,
+              fontSize: "0.82rem",
+            }}
+            aria-pressed={value.is_featured}
+            title="تظهر الكورسات المعلّمة بنجمة في الصفحة الرئيسية"
+          >
+            <i
+              className={value.is_featured ? "fa-solid fa-star" : "fa-regular fa-star"}
+              style={{ color: value.is_featured ? "#D97706" : undefined }}
+              aria-hidden="true"
+            ></i>
+            <span>{value.is_featured ? "ظاهر في الرئيسية" : "إظهار في الرئيسية"}</span>
           </button>
         </div>
       </div>

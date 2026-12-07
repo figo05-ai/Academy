@@ -37,6 +37,7 @@ class CourseAdminResource extends JsonResource
             'delivery_mode' => $this->delivery_mode,
             'has_digital_content' => (bool) ($this->has_digital_content ?? false),
             'is_published' => (bool) ($this->is_published ?? true),
+            'is_featured' => (bool) ($this->is_featured ?? false),
             'instructors' => $this->instructors ? $this->instructors->map(fn ($inst) => [
                 'id' => $inst->id,
                 'uuid' => $inst->uuid,

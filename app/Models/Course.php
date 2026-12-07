@@ -20,12 +20,13 @@ class Course extends Model
 
     protected $fillable = [
         'uuid', 'title', 'description', 'price', 'image_path', 'certificate_template', 'default_certificate_template_id',
-        'catalog_placement', 'training_program', 'delivery_mode', 'has_digital_content', 'is_published',
+        'catalog_placement', 'training_program', 'delivery_mode', 'has_digital_content', 'is_published', 'is_featured',
     ];
 
     protected $casts = [
         'has_digital_content' => 'boolean',
         'is_published' => 'boolean',
+        'is_featured' => 'boolean',
     ];
 
     public function instructors(): BelongsToMany

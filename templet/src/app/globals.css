@@ -2042,6 +2042,10 @@ html body .ab-hamburger-social a:hover {
   color: var(--text-secondary) !important; /* #52525B */
   margin-bottom: 0;
   flex-grow: 1;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 /* 3. Card Action Footer */

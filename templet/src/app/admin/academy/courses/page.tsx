@@ -29,6 +29,8 @@ interface CourseItem {
   round_students_count: number;
   total_students_count: number;
   sessions_count: number;
+  is_featured?: boolean;
+  is_published?: boolean;
   assigned_admins: { uuid: string; name: string; email: string }[];
   topics?: Array<{ id?: number; title: string; description?: string | null }>;
   can_delete: boolean;
@@ -160,6 +162,7 @@ export default function AdminCoursesPage() {
     delivery_mode: "live" as "" | "live" | "offline" | "recorded" | "hybrid",
     has_digital_content: false,
     is_published: true,
+    is_featured: false,
     instructor_ids: [] as number[],
     topics: [] as CourseTopicDraft[],
   });
@@ -177,6 +180,7 @@ export default function AdminCoursesPage() {
     delivery_mode: "live" as "" | "live" | "offline" | "recorded" | "hybrid",
     has_digital_content: false,
     is_published: true,
+    is_featured: false,
     instructor_ids: [] as number[],
     topics: [] as CourseTopicDraft[],
   });
@@ -326,6 +330,7 @@ export default function AdminCoursesPage() {
     }
     formData.append("has_digital_content", createForm.has_digital_content ? "1" : "0");
     formData.append("is_published", createForm.is_published ? "1" : "0");
+    formData.append("is_featured", createForm.is_featured ? "1" : "0");
     createForm.instructor_ids.forEach((id) => {
       formData.append("instructor_ids[]", String(id));
     });
@@ -357,6 +362,7 @@ export default function AdminCoursesPage() {
         delivery_mode: "live",
         has_digital_content: false,
         is_published: true,
+        is_featured: false,
         instructor_ids: [],
         topics: [],
       });
@@ -430,6 +436,7 @@ export default function AdminCoursesPage() {
       delivery_mode: (course.delivery_mode as "" | "live" | "offline" | "recorded" | "hybrid") || "live",
       has_digital_content: Boolean(course.has_digital_content),
       is_published: course.is_published !== undefined ? Boolean(course.is_published) : true,
+      is_featured: Boolean(course.is_featured),
       instructor_ids: Array.isArray(course.instructors) ? course.instructors.map((i) => i.id) : [],
       topics: Array.isArray(course.topics)
         ? course.topics.map((topic) => ({ title: topic.title, description: topic.description || "" }))
@@ -464,6 +471,7 @@ export default function AdminCoursesPage() {
     }
     formData.append("has_digital_content", editForm.has_digital_content ? "1" : "0");
     formData.append("is_published", editForm.is_published ? "1" : "0");
+    formData.append("is_featured", editForm.is_featured ? "1" : "0");
     editForm.instructor_ids.forEach((id) => {
       formData.append("instructor_ids[]", String(id));
     });
@@ -944,6 +952,13 @@ export default function AdminCoursesPage() {
                         </div>
 
                         <h4 className="admin-course-title" title={course.title}>
+                          {course.is_featured && (
+                            <i
+                              className="fa-solid fa-star text-warning me-1"
+                              title="ظاهر في الصفحة الرئيسية"
+                              aria-label="ظاهر في الصفحة الرئيسية"
+                            ></i>
+                          )}
                           {course.title}
                         </h4>
                         <p className="admin-course-description" title={course.description || undefined}>

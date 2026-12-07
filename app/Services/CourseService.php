@@ -198,6 +198,7 @@ class CourseService
                 'is_published' => array_key_exists('is_published', $data)
                     ? filter_var($data['is_published'], FILTER_VALIDATE_BOOLEAN)
                     : true,
+                'is_featured' => filter_var($data['is_featured'] ?? false, FILTER_VALIDATE_BOOLEAN),
             ]);
 
             if (array_key_exists('instructor_ids', $data) && is_array($data['instructor_ids'])) {
@@ -273,6 +274,9 @@ class CourseService
             }
             if (array_key_exists('is_published', $data)) {
                 $course->is_published = filter_var($data['is_published'], FILTER_VALIDATE_BOOLEAN);
+            }
+            if (array_key_exists('is_featured', $data)) {
+                $course->is_featured = filter_var($data['is_featured'], FILTER_VALIDATE_BOOLEAN);
             }
 
             $course->save();

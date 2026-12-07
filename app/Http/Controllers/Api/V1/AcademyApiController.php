@@ -1058,6 +1058,10 @@ class AcademyApiController extends Controller
                 'activeRounds',
             ]);
 
+        if ($request->boolean('featured')) {
+            $query->where('is_featured', true);
+        }
+
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
@@ -1088,6 +1092,9 @@ class AcademyApiController extends Controller
                     'description' => $course->description,
                     'price' => (float) $course->price,
                     'image_url' => $course->image_path ? '/storage/' . ltrim($course->image_path, '/') : null,
+                    'is_featured' => (bool) $course->is_featured,
+                    'training_program' => $course->training_program,
+                    'delivery_mode' => $course->delivery_mode,
                     'sessions_count' => (int) $course->sessions_count,
                     'rounds_count' => (int) $course->rounds_count,
                     'active_rounds_count' => (int) $course->active_rounds_count,

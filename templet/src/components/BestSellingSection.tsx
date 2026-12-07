@@ -3,22 +3,39 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { featuredCourses } from "@/data/featuredCourses";
+import { featuredCourses, type FeaturedCourse } from "@/data/featuredCourses";
 import { apiRequest } from "@/lib/api";
 
 interface LiveCourse {
   uuid: string;
   title: string;
+  description: string | null;
   image_url: string | null;
+  is_featured: boolean;
+  training_program: string | null;
 }
 
-/** Normalize Arabic letters so production titles and static catalog labels can be compared. */
-function normalizeArabic(value: string): string {
-  return value
-    .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
-    .replace(/[أإآٱ]/g, "ا")
-    .replace(/ى/g, "ي")
-    .replace(/ة/g, "ه");
+type DisplayCourse = FeaturedCourse & { isLive: boolean };
+
+const PROGRAM_CATEGORY_LABELS: Record<string, string> = {
+  landscape_design: "تصميم اللآندسكيب",
+  technical_office_diploma: "المكتب الفني",
+  irrigation: "تصميم شبكات الري",
+};
+
+function liveCourseToCard(course: LiveCourse): DisplayCourse {
+  return {
+    id: course.uuid,
+    title: course.title,
+    titleEn: "",
+    category: PROGRAM_CATEGORY_LABELS[course.training_program || ""] || "دورة تدريبية",
+    description: course.description || "دورة تدريبية متخصصة من أكاديمية المكتب الفني لأعمال اللآندسكيب.",
+    catalogSource: "",
+    image: course.image_url || "/images/courses/autocad.webp",
+    href: `/single-course?id=${course.uuid}`,
+    isAvailable: true,
+    isLive: true,
+  };
 }
 
 export default function BestSellingSection() {
@@ -70,30 +87,14 @@ export default function BestSellingSection() {
     };
   }, []);
 
-  const resolvedCourses = featuredCourses.map((course) => {
-    if (!course.matchKeywords?.length) {
-      return { course, isLive: false };
-    }
+  const featuredLiveCourses = liveCourses.filter((course) => course.is_featured);
+  const selectedLiveCourses =
+    featuredLiveCourses.length > 0 ? featuredLiveCourses : liveCourses.slice(0, 6);
 
-    const keywords = course.matchKeywords.map(normalizeArabic);
-    const liveMatch = liveCourses.find((candidate) => {
-      const title = normalizeArabic(candidate.title || "");
-      return keywords.every((keyword) => title.includes(keyword));
-    });
-
-    if (!liveMatch) {
-      return { course, isLive: false };
-    }
-
-    return {
-      course: {
-        ...course,
-        image: liveMatch.image_url || course.image,
-        href: `/single-course?id=${liveMatch.uuid}`,
-      },
-      isLive: true,
-    };
-  });
+  const displayCourses: DisplayCourse[] =
+    selectedLiveCourses.length > 0
+      ? selectedLiveCourses.map(liveCourseToCard)
+      : featuredCourses.map((course) => ({ ...course, isLive: false }));
 
   return (
     <section
@@ -112,9 +113,9 @@ export default function BestSellingSection() {
           </p>
         </div>
 
-        {/* 6 Featured Course Cards Grid: 3x2 Desktop, 2x3 Tablet, 1x6 Mobile */}
+        {/* Featured courses from the live catalogue (admin-selected stars). */}
         <div className="row g-4 featured_courses_grid" dir="rtl">
-          {resolvedCourses.map(({ course, isLive }, index) => (
+          {displayCourses.map((course, index) => (
             <div
               key={course.id}
               className="col-xl-4 col-lg-4 col-md-6 col-12 d-flex"
@@ -136,7 +137,7 @@ export default function BestSellingSection() {
                     className="featured_course_img"
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
                     priority={index < 3}
-                    unoptimized={isLive}
+                    unoptimized={course.isLive}
                   />
                 </div>
 
@@ -151,9 +152,11 @@ export default function BestSellingSection() {
                   <h3 className="featured_course_title">{course.title}</h3>
 
                   {/* English Secondary Title (Isolated LTR) */}
-                  <span className="featured_course_subtitle" dir="ltr">
-                    {course.titleEn}
-                  </span>
+                  {course.titleEn && (
+                    <span className="featured_course_subtitle" dir="ltr">
+                      {course.titleEn}
+                    </span>
+                  )}
 
                   {/* Short Description */}
                   <p className="featured_course_desc flex-grow-1">
