@@ -29,14 +29,14 @@ export default function TrainingCta() {
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn btn-cta-whatsapp d-inline-flex align-items-center gap-2"
+                className="btn-cta-whatsapp d-inline-flex align-items-center gap-2"
               >
                 <span>{cta.whatsappText}</span>
                 <i className="fab fa-whatsapp" aria-hidden="true"></i>
               </a>
               <Link
                 href={cta.contactHref}
-                className="btn btn-cta-secondary d-inline-flex align-items-center gap-2"
+                className="btn-cta-secondary d-inline-flex align-items-center gap-2"
               >
                 <span>{cta.contactText}</span>
                 <i className="fas fa-envelope" aria-hidden="true"></i>
