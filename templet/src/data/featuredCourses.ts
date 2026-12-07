@@ -20,7 +20,7 @@ export const featuredCourses: FeaturedCourse[] = [
     catalogSource: "صفحة 7",
     image: "/images/courses/technical-office-diploma.jpg",
     isAvailable: true,
-    href: "/single-course?id=b806ac83-fbea-4bc6-a936-4d6b1545a30f",
+    href: "/training/technical-office",
   },
   {
     id: "autocad-2d-landscape",
@@ -31,7 +31,7 @@ export const featuredCourses: FeaturedCourse[] = [
     catalogSource: "صفحة 8",
     image: "/images/courses/autocad-2d-render.webp",
     isAvailable: true,
-    href: "/single-course?id=ff718322-608c-435e-a050-2a49c1912712",
+    href: "/training/landscape",
   },
   {
     id: "sketchup-lumion-landscape",
@@ -64,7 +64,7 @@ export const featuredCourses: FeaturedCourse[] = [
     catalogSource: "صفحة 9",
     image: "/images/courses/irrigation-core-package.jpg",
     isAvailable: true,
-    href: "/single-course?id=dbdb3b82-596c-4873-a203-5e4afc24c964",
+    href: "/training/irrigation",
   },
   {
     id: "irrigation-master-package",
@@ -75,6 +75,6 @@ export const featuredCourses: FeaturedCourse[] = [
     catalogSource: "صفحة 9",
     image: "/images/courses/irrigation-master-package.jpg",
     isAvailable: true,
-    href: "/single-course?id=ace32a20-3171-4629-a5a0-27b89300d5bd",
+    href: "/training/irrigation",
   },
 ];
