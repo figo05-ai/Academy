@@ -6582,7 +6582,8 @@ html[dir="rtl"] .about-primary-mission-heading {
 .training-cta-heading {
   font-size: clamp(24px, 3.5vw, 36px);
   font-weight: 800;
-  color: #FFFFFF;
+  color: #FFFFFF !important;
+  text-align: center !important;
 }
 
 .training-cta-desc {
@@ -6590,6 +6591,7 @@ html[dir="rtl"] .about-primary-mission-heading {
   max-width: 640px;
   margin: 0 auto;
   line-height: 1.7;
+  text-align: center !important;
 }
 
 .btn-cta-whatsapp {
