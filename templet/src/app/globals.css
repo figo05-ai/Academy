@@ -2577,7 +2577,7 @@ html[dir="rtl"] header.ab-header-area {
   min-height: 84px;
   height: 84px;
   position: relative;
-  z-index: 990;
+  z-index: 1030;
 }
 
 @media (max-width: 991px) {
