@@ -196,12 +196,12 @@ export const navigationItems: NavItem[] = [
   {
     id: "certificates",
     title: "الشهادات",
-    requiresCertificateAccess: true,
     children: [
       {
         id: "cert-claim",
         title: "استلام الشهادة",
         href: "/certificates/claim",
+        requiresCertificateAccess: true,
       },
       {
         id: "cert-verify",

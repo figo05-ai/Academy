@@ -43,9 +43,18 @@ export default function Header() {
       })
     : navigationItems;
 
-  const visibleNavigationItems = filterNavigationItems(navigationWithTools, user).filter(
-    (item) => !item.requiresCertificateAccess || certificateAccess
-  );
+  const visibleNavigationItems = filterNavigationItems(navigationWithTools, user)
+    .filter((item) => !item.requiresCertificateAccess || certificateAccess)
+    .map((item) => {
+      // Keep the certificates section visible for everyone, but only show the
+      // claim entry when the student actually has an earned certificate.
+      if (item.id !== "certificates" || certificateAccess) return item;
+      const children = item.children?.filter(
+        (child) => !child.requiresCertificateAccess
+      );
+      return { ...item, children };
+    })
+    .filter((item) => !item.children || item.children.length > 0);
 
   const headerRef = useRef<HTMLElement>(null);
   const hoverTimeoutRef = useRef<NodeJS.Timeout | null>(null);
