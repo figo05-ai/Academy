@@ -63,65 +63,6 @@
   box-shadow: 0 16px 36px rgba(24, 56, 48, 0.11);
 }
 
-.previewButton {
-  position: relative;
-  display: block;
-  inline-size: 100%;
-  aspect-ratio: 16 / 10;
-  padding: clamp(0.9rem, 2.2vw, 1.4rem);
-  border: 0;
-  background:
-    linear-gradient(180deg, #f6f3ea 0%, #efece1 100%);
-  cursor: zoom-in;
-  overflow: hidden;
-}
-
-.previewPaper {
-  position: relative;
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
-  overflow: hidden;
-  border: 1px solid rgba(104, 72, 48, 0.14);
-  border-radius: 6px;
-  background: #ffffff;
-  box-shadow: 0 10px 24px -14px rgba(24, 56, 48, 0.45);
-}
-
-.previewImage {
-  display: block;
-  inline-size: 100%;
-  block-size: 100%;
-  padding: 6px;
-  object-fit: contain;
-  object-position: center;
-  background: #ffffff;
-}
-
-.previewOverlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  background: rgba(16, 44, 35, 0.68);
-  color: #ffffff;
-  font-size: 0.9rem;
-  font-weight: 700;
-  opacity: 0;
-  transition: opacity 200ms ease;
-}
-
-.previewOverlay i {
-  font-size: 1rem;
-}
-
-.previewButton:hover .previewOverlay,
-.previewButton:focus-visible .previewOverlay {
-  opacity: 1;
-}
-
 .cardBody {
   display: flex;
   flex-direction: column;
@@ -513,7 +454,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .card,
-  .previewOverlay,
   .openButton,
   .closeBtn,
   .zoomBtn,

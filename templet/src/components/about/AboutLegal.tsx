@@ -118,29 +118,6 @@ export default function AboutLegal() {
                 transitionDelay: isRevealed ? `${80 + idx * 70}ms` : "0ms",
               }}
             >
-              <button
-                type="button"
-                className={s.previewButton}
-                onClick={() => openDocument(doc)}
-                aria-haspopup="dialog"
-                aria-label={`عرض ${doc.title} في عارض المستندات`}
-              >
-                <span className={s.previewPaper}>
-                  <Image
-                    src={doc.image}
-                    alt={doc.imageAlt}
-                    width={doc.imageWidth}
-                    height={doc.imageHeight}
-                    sizes="(max-width: 767px) 92vw, 460px"
-                    className={s.previewImage}
-                  />
-                </span>
-                <span className={s.previewOverlay} aria-hidden="true">
-                  <i className="fas fa-magnifying-glass-plus"></i>
-                  عرض المستند
-                </span>
-              </button>
-
               <div className={s.cardBody}>
                 <div className={s.badgeRow}>
                   <span className={s.docBadge}>
@@ -181,8 +158,9 @@ export default function AboutLegal() {
 
         <p className={s.sectionNote}>
           <i className="fas fa-circle-info" aria-hidden="true"></i>
-          المستندات معروضة للاطلاع مع الحفاظ على الحجب الموجود في النسخ الأصلية.
-          النشر النهائي للعامة يتم بعد اعتماد المالك للنسخ العامة.
+          اضغط على «عرض المستند» للاطلاع على النسخة الرسمية مع الحفاظ على الحجب
+          الموجود في النسخ الأصلية. النشر النهائي للعامة يتم بعد اعتماد المالك
+          للنسخ العامة.
         </p>
       </div>
 
