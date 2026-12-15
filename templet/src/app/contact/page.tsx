@@ -3,17 +3,23 @@
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Breadcrumb from "@/components/Breadcrumb";
-import { useState, FormEvent } from "react";
+import { useRef, useState, FormEvent } from "react";
 import { footerCompanyInfo } from "@/data/footer";
 import { ACADEMY_SOCIAL_LINKS } from "@/data/social";
 
-export default function ContactPage() {
-  const [sent, setSent] = useState(false);
+const FORMSUBMIT_ENDPOINT =
+  "https://formsubmit.co/ajax/info@landscape-tech-office.com";
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const message = [
+type SendStatus = "idle" | "sending" | "success" | "activation" | "error";
+
+export default function ContactPage() {
+  const formRef = useRef<HTMLFormElement>(null);
+  const [sendStatus, setSendStatus] = useState<SendStatus>("idle");
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [whatsappSent, setWhatsappSent] = useState(false);
+
+  const buildMessage = (data: FormData) =>
+    [
       `الاسم: ${data.get("name") || ""}`,
       `البريد الإلكتروني: ${data.get("email") || ""}`,
       `رقم الهاتف / الواتساب: ${data.get("phone") || ""}`,
@@ -21,10 +27,84 @@ export default function ContactPage() {
       "",
       `${data.get("message") || ""}`,
     ].join("\n");
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = formRef.current;
+    if (!form) return;
+
+    const data = new FormData(form);
+    if (String(data.get("_honey") || "").trim() !== "") return;
+
+    const name = String(data.get("name") || "").trim();
+    const email = String(data.get("email") || "").trim();
+    const phone = String(data.get("phone") || "").trim();
+    const subject = String(data.get("subject") || "").trim();
+    const message = String(data.get("message") || "").trim();
+
+    setSendStatus("sending");
+    setFeedback(null);
+    setWhatsappSent(false);
+
+    try {
+      const response = await fetch(FORMSUBMIT_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          name,
+          email,
+          phone,
+          subject,
+          message,
+          _subject: `رسالة جديدة من موقع الأكاديمية: ${subject}`,
+          _template: "table",
+          _captcha: "false",
+          _replyto: email,
+        }),
+      });
+
+      const result = await response.json().catch(() => null);
+      const succeeded =
+        Boolean(result) &&
+        (result.success === true || result.success === "true");
+      const needsActivation = /activat/i.test(String(result?.message || ""));
+
+      if (succeeded) {
+        setSendStatus("success");
+        setFeedback(
+          "تم إرسال رسالتك بنجاح إلى بريد الأكاديمية. سنتواصل معك في أقرب وقت."
+        );
+        form.reset();
+      } else if (needsActivation) {
+        setSendStatus("activation");
+        setFeedback(
+          "خدمة إرسال البريد تحتاج تفعيلاً لمرة واحدة من إدارة الأكاديمية. تم إرسال رابط التفعيل إلى بريد الأكاديمية، ويمكنك التواصل عبر واتساب في الوقت الحالي."
+        );
+      } else {
+        setSendStatus("error");
+        setFeedback(
+          "تعذر إرسال الرسالة عبر البريد الآن. جرّب مرة أخرى أو تواصل معنا عبر واتساب."
+        );
+      }
+    } catch {
+      setSendStatus("error");
+      setFeedback(
+        "تعذر الاتصال بخدمة البريد. جرّب مرة أخرى أو تواصل معنا عبر واتساب."
+      );
+    }
+  };
+
+  const handleWhatsApp = () => {
+    const form = formRef.current;
+    if (!form) return;
+    const message = buildMessage(new FormData(form));
     const url = `${footerCompanyInfo.whatsappUrl}?text=${encodeURIComponent(message)}`;
     window.open(url, "_blank", "noopener,noreferrer");
-    setSent(true);
-    setTimeout(() => setSent(false), 8000);
+    setWhatsappSent(true);
+    setTimeout(() => setWhatsappSent(false), 8000);
   };
 
   return (
@@ -145,13 +225,35 @@ export default function ContactPage() {
                   املأ البيانات التالية وسيتواصل معك فريقنا في أقرب وقت.
                 </p>
 
-                {sent && (
-                  <div className="alert alert-success rounded-3 mb-4" role="alert">
+                {feedback && (
+                  <div
+                    className={`alert rounded-3 mb-4 ${
+                      sendStatus === "success"
+                        ? "alert-success"
+                        : sendStatus === "error"
+                          ? "alert-danger"
+                          : "alert-warning"
+                    }`}
+                    role="alert"
+                    aria-live="polite"
+                  >
+                    {feedback}
+                  </div>
+                )}
+
+                {whatsappSent && (
+                  <div className="alert alert-info rounded-3 mb-4" role="alert">
                     تم فتح واتساب في نافذة جديدة. أكمل إرسال الرسالة من تطبيق واتساب.
                   </div>
                 )}
 
-                <form onSubmit={handleSubmit} dir="rtl">
+                <form
+                  ref={formRef}
+                  onSubmit={handleSubmit}
+                  action="https://formsubmit.co/info@landscape-tech-office.com"
+                  method="POST"
+                  dir="rtl"
+                >
                   <div className="row g-3">
                     <div className="col-md-6">
                       <label className="form-label fw-semibold" style={{ fontSize: "0.9rem" }}>الاسم بالكامل</label>
@@ -186,26 +288,51 @@ export default function ContactPage() {
                         placeholder="اكتب استفسارك أو تفاصيل رسالتك هنا..."
                       ></textarea>
                     </div>
+                    <input
+                      type="text"
+                      name="_honey"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      aria-hidden="true"
+                      style={{ display: "none" }}
+                    />
                     <div className="col-12 mt-2">
                       <p className="text-muted small mb-0">
-                        <i className="fa-brands fa-whatsapp me-1" aria-hidden="true"></i>
-                        سيتم فتح واتساب برسالتك جاهزة؛ لا يتم إرسالها تلقائيًا من الموقع.
+                        <i className="fa-solid fa-envelope me-1" aria-hidden="true"></i>
+                        سنرسل رسالتك إلى بريد الأكاديمية، ويمكنك أيضًا إرسالها عبر واتساب.
                       </p>
                     </div>
                     <div className="col-12 mt-3">
-                      <button
-                        type="submit"
-                        className="btn px-5 py-3 rounded-pill fw-bold d-inline-flex align-items-center justify-content-center gap-2 w-100 w-md-auto shadow-sm"
-                        style={{
-                          backgroundColor: "#1F5E48",
-                          color: "#FFFFFF",
-                          border: "none",
-                          fontSize: "1rem",
-                        }}
-                      >
-                        <span>إرسال الرسالة</span>
-                        <i className="fa-solid fa-paper-plane" aria-hidden="true"></i>
-                      </button>
+                      <div className="d-flex flex-column flex-sm-row gap-2">
+                        <button
+                          type="submit"
+                          disabled={sendStatus === "sending"}
+                          className="btn px-5 py-3 rounded-pill fw-bold d-inline-flex align-items-center justify-content-center gap-2 flex-grow-1 shadow-sm"
+                          style={{
+                            backgroundColor: "#1F5E48",
+                            color: "#FFFFFF",
+                            border: "none",
+                            fontSize: "1rem",
+                          }}
+                        >
+                          <span>{sendStatus === "sending" ? "جارٍ الإرسال..." : "إرسال عبر البريد"}</span>
+                          <i className="fa-solid fa-paper-plane" aria-hidden="true"></i>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleWhatsApp}
+                          className="btn px-4 py-3 rounded-pill fw-bold d-inline-flex align-items-center justify-content-center gap-2"
+                          style={{
+                            color: "#1F5E48",
+                            border: "1px solid rgba(31, 94, 72, 0.25)",
+                            backgroundColor: "#FFFFFF",
+                            fontSize: "1rem",
+                          }}
+                        >
+                          <span>إرسال عبر واتساب</span>
+                          <i className="fa-brands fa-whatsapp" aria-hidden="true"></i>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </form>
