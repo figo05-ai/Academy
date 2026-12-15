@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\AutocadDownloadController;
+use App\Models\Tool;
+use App\Models\ToolVersion;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -126,5 +128,39 @@ class AutocadDownloadTest extends TestCase
         $this->assertSame('3.2.1', AutocadDownloadController::CURRENT_VERSION);
         $this->assertSame('Maktabat_Office_Setup_3.2.1_Licensed.exe', AutocadDownloadController::RELEASE_FILENAME);
     }
-}
 
+    public function test_legacy_autocad_download_routes_redirect_to_current_published_version(): void
+    {
+        $tool = Tool::create([
+            'uuid' => '11111111-1111-4111-8111-111111111111',
+            'slug' => 'autocad',
+            'name_ar' => 'أدوات الأوتوكاد',
+            'name_en' => 'AutoCAD Tools',
+            'status' => 'published',
+            'is_visible' => true,
+            'is_download_public' => true,
+        ]);
+        $version = ToolVersion::create([
+            'uuid' => '22222222-2222-4222-8222-222222222222',
+            'tool_id' => $tool->id,
+            'version_number' => 'v3.5.19',
+            'installer_filename' => 'Maktabat_Office_Setup_3.5.19_Licensed.exe',
+            'installer_path' => 'tools/autocad/releases/release.exe',
+            'installer_disk' => 'local',
+            'file_size' => 273392640,
+            'is_download_available' => true,
+            'status' => 'published',
+            'is_current' => true,
+        ]);
+
+        $expected = route('api.v1.tools.download', [
+            'slug' => 'autocad',
+            'version' => $version->uuid,
+        ]);
+
+        $this->get(route('autocad.download'))->assertRedirect($expected);
+        $this->get(route('maktabat.download'))->assertRedirect($expected);
+        $this->get(route('api.v1.autocad.download'))->assertRedirect($expected);
+        $this->get(route('api.maktabat.download'))->assertRedirect($expected);
+    }
+}

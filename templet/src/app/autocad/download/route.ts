@@ -1,51 +1,42 @@
-import { NextResponse } from "next/server";
-import fs from "fs";
-import path from "path";
+import { NextRequest, NextResponse } from "next/server";
 
-export async function GET() {
-  const candidatePaths = [
-    path.resolve(process.cwd(), "../storage/app/public/Maktabat/Maktabat_Office_Setup_3.2.1_Licensed.exe"),
-    path.resolve(process.cwd(), "storage/app/public/Maktabat/Maktabat_Office_Setup_3.2.1_Licensed.exe"),
-    "/mnt/Felo/Projects/Academy/storage/app/public/Maktabat/Maktabat_Office_Setup_3.2.1_Licensed.exe",
-    "/home/figo/Desktop/Felo/Projects/Academy/storage/app/public/Maktabat/Maktabat_Office_Setup_3.2.1_Licensed.exe",
-  ];
+const BACKEND_URL = (
+  process.env.BACKEND_INTERNAL_URL ||
+  process.env.LARAVEL_API_URL ||
+  "http://127.0.0.1:8000"
+).replace(/\/+$/, "");
 
-  let resolvedPath: string | null = null;
-  for (const p of candidatePaths) {
-    if (fs.existsSync(/*turbopackIgnore: true*/ p)) {
-      resolvedPath = p;
-      break;
+export const dynamic = "force-dynamic";
+
+function publicOrigin(request: NextRequest): string {
+  const forwardedHost = request.headers.get("x-forwarded-host") || request.headers.get("host");
+  if (!forwardedHost) return request.nextUrl.origin;
+  const forwardedProto =
+    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
+    request.nextUrl.protocol.replace(/:$/, "");
+  return `${forwardedProto}://${forwardedHost}`;
+}
+
+export async function GET(request: NextRequest) {
+  let target = "/tools/autocad";
+
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/v1/tools/autocad`, {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { tool?: { downloadUrl?: string | null } };
+      const downloadUrl = data.tool?.downloadUrl;
+      if (typeof downloadUrl === "string" && downloadUrl.startsWith("/")) {
+        target = downloadUrl;
+      }
     }
+  } catch {
+    // Fall back to the tool page when the backend is temporarily unavailable.
   }
 
-  if (!resolvedPath) {
-    return NextResponse.json(
-      { error: "AutoCAD tool installer file not found in storage." },
-      { status: 404 }
-    );
-  }
-
-  const stat = fs.statSync(/*turbopackIgnore: true*/ resolvedPath);
-  const fileStream = fs.createReadStream(/*turbopackIgnore: true*/ resolvedPath);
-
-  const stream = new ReadableStream({
-    start(controller) {
-      fileStream.on("data", (chunk) => controller.enqueue(chunk));
-      fileStream.on("end", () => controller.close());
-      fileStream.on("error", (err) => controller.error(err));
-    },
-    cancel() {
-      fileStream.destroy();
-    },
-  });
-
-  return new Response(stream, {
-    status: 200,
-    headers: {
-      "Content-Type": "application/vnd.microsoft.portable-executable",
-      "Content-Length": stat.size.toString(),
-      "Content-Disposition": 'attachment; filename="Maktabat_Office_Setup_3.2.1_Licensed.exe"',
-      "Cache-Control": "no-cache, private",
-    },
-  });
+  const response = NextResponse.redirect(new URL(target, publicOrigin(request)), 302);
+  response.headers.set("Cache-Control", "no-store");
+  return response;
 }

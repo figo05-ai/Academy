@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Tool;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -24,6 +26,11 @@ class AutocadDownloadController extends Controller
      */
     public function download()
     {
+        $currentRedirect = $this->redirectToCurrentPublishedVersion();
+        if ($currentRedirect) {
+            return $currentRedirect;
+        }
+
         $resolvedPath = $this->resolveInstallerPath();
 
         if ($resolvedPath && file_exists($resolvedPath)) {
@@ -49,6 +56,30 @@ class AutocadDownloadController extends Controller
             ->with('error', 'AutoCAD Tool installer is currently unavailable for download.')
             ->with('active_tab', 4)
             ->with('selected_tool', 'autocad');
+    }
+
+    /**
+     * Send legacy AutoCAD/Maktabat download links to the current published
+     * Tool CMS version so old links always deliver the latest installer.
+     */
+    protected function redirectToCurrentPublishedVersion(): ?RedirectResponse
+    {
+        $tool = Tool::query()
+            ->where('slug', 'autocad')
+            ->publiclyVisible()
+            ->where('is_download_public', true)
+            ->with('currentVersion')
+            ->first();
+
+        $version = $tool?->currentVersion;
+        if (! $version || ! $version->isPublicDownloadable()) {
+            return null;
+        }
+
+        return redirect()->route('api.v1.tools.download', [
+            'slug' => 'autocad',
+            'version' => $version->uuid,
+        ]);
     }
 
     /**
