@@ -92,12 +92,41 @@ class ToolVersionsController extends Controller
         abort_unless($version->tool_id === $tool->id, 404);
         $this->authorize('delete', $version);
         abort_if($version->is_current, 422, 'لا يمكن حذف الإصدار النشط. اجعل إصداراً آخر نشطاً أولاً.');
-        abort_if($version->downloadEvents()->exists(), 422, 'هذا الإصدار مرتبط بسجل تحميلات ولا يمكن حذفه.');
 
-        AuditLog::record($request->user(), 'tool_version_archived', $tool, ['version_number' => $version->version_number], ['status' => 'archived']);
-        $version->update(['status' => 'archived', 'is_download_available' => false, 'is_current' => false]);
+        $hasDownloadHistory = $version->downloadEvents()->exists();
+        $old = $version->only(['version_number', 'status', 'installer_path', 'installer_disk']);
+        $fileDeleted = $this->files->deleteIfUnreferenced($version);
 
-        return response()->json(['message' => 'تم أرشفة الإصدار مع الاحتفاظ بسجله.']);
+        DB::transaction(function () use ($request, $tool, $version, $old, $hasDownloadHistory, $fileDeleted) {
+            if ($hasDownloadHistory) {
+                // Keep download analytics intact without exposing or storing the old installer.
+                $version->update([
+                    'status' => 'archived',
+                    'is_download_available' => false,
+                    'is_current' => false,
+                    'installer_path' => null,
+                ]);
+
+                AuditLog::record($request->user(), 'tool_version_archived', $tool, $old, [
+                    'version_number' => $version->version_number,
+                    'status' => 'archived',
+                    'installer_file_removed' => $fileDeleted,
+                ]);
+            } else {
+                $version->delete();
+
+                AuditLog::record($request->user(), 'tool_version_deleted', $tool, $old, [
+                    'version_number' => $old['version_number'] ?? null,
+                    'deleted' => true,
+                    'installer_file_removed' => $fileDeleted,
+                ]);
+            }
+        });
+
+        return response()->json([
+            'message' => 'تم حذف الإصدار بنجاح.',
+            'archived_for_history' => $hasDownloadHistory,
+        ]);
     }
 
     private function validated(Request $request, Tool $tool, ?ToolVersion $version = null, bool $requiresFile = true): array

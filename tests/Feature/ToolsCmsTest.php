@@ -300,4 +300,90 @@ class ToolsCmsTest extends TestCase
             'version_number' => 'v2', 'installer_filename' => 'other.exe', 'status' => 'published',
         ])->assertNotFound();
     }
+
+    public function test_old_version_without_download_history_is_deleted_with_its_file(): void
+    {
+        Storage::fake('local');
+        $tool = $this->createTool($this->supervisor);
+
+        $firstFile = UploadedFile::fake()->create('installer-1.exe', 100, 'application/vnd.microsoft.portable-executable');
+        $this->actingAs($this->supervisor)->post("/api/v1/admin/tools/{$tool->uuid}/versions", [
+            'version_number' => 'v1.0.0',
+            'installer_filename' => 'installer-1.exe',
+            'status' => 'published',
+            'is_current' => '1',
+            'installer' => $firstFile,
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $first = ToolVersion::where('version_number', 'v1.0.0')->firstOrFail();
+        $firstPath = $first->installer_path;
+
+        $secondFile = UploadedFile::fake()->create('installer-2.exe', 100, 'application/vnd.microsoft.portable-executable');
+        $this->actingAs($this->supervisor)->post("/api/v1/admin/tools/{$tool->uuid}/versions", [
+            'version_number' => 'v2.0.0',
+            'installer_filename' => 'installer-2.exe',
+            'status' => 'published',
+            'is_current' => '1',
+            'installer' => $secondFile,
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $second = ToolVersion::where('version_number', 'v2.0.0')->firstOrFail();
+
+        $this->actingAs($this->supervisor)
+            ->deleteJson("/api/v1/admin/tools/{$tool->uuid}/versions/{$second->uuid}")
+            ->assertStatus(422);
+
+        $this->actingAs($this->supervisor)
+            ->deleteJson("/api/v1/admin/tools/{$tool->uuid}/versions/{$first->uuid}")
+            ->assertOk()
+            ->assertJsonPath('archived_for_history', false);
+
+        $this->assertDatabaseMissing('tool_versions', ['id' => $first->id]);
+        Storage::disk('local')->assertMissing($firstPath);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'tool_version_deleted']);
+    }
+
+    public function test_old_version_with_download_history_is_hidden_and_file_removed_but_log_preserved(): void
+    {
+        Storage::fake('local');
+        $tool = $this->createTool($this->supervisor);
+
+        $firstFile = UploadedFile::fake()->create('installer-1.exe', 100, 'application/vnd.microsoft.portable-executable');
+        $this->actingAs($this->supervisor)->post("/api/v1/admin/tools/{$tool->uuid}/versions", [
+            'version_number' => 'v1.0.0',
+            'installer_filename' => 'installer-1.exe',
+            'status' => 'published',
+            'is_current' => '1',
+            'installer' => $firstFile,
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $first = ToolVersion::where('version_number', 'v1.0.0')->firstOrFail();
+        $firstPath = $first->installer_path;
+
+        $secondFile = UploadedFile::fake()->create('installer-2.exe', 100, 'application/vnd.microsoft.portable-executable');
+        $this->actingAs($this->supervisor)->post("/api/v1/admin/tools/{$tool->uuid}/versions", [
+            'version_number' => 'v2.0.0',
+            'installer_filename' => 'installer-2.exe',
+            'status' => 'published',
+            'is_current' => '1',
+            'installer' => $secondFile,
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        \App\Models\ToolDownloadEvent::create([
+            'tool_id' => $tool->id,
+            'tool_version_id' => $first->id,
+            'created_at' => now(),
+        ]);
+
+        $this->actingAs($this->supervisor)
+            ->deleteJson("/api/v1/admin/tools/{$tool->uuid}/versions/{$first->uuid}")
+            ->assertOk()
+            ->assertJsonPath('archived_for_history', true);
+
+        $first->refresh();
+        $this->assertSame('archived', $first->status);
+        $this->assertNull($first->installer_path);
+        $this->assertFalse($first->is_download_available);
+        $this->assertFalse($first->is_current);
+        $this->assertDatabaseHas('tool_download_events', ['tool_version_id' => $first->id]);
+        Storage::disk('local')->assertMissing($firstPath);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'tool_version_archived']);
+    }
 }
