@@ -39,13 +39,15 @@ export default function CourseListPage() {
         const res = await apiRequest<{ success: boolean; data: RealCourse[] }>("/v1/courses");
         if (res.ok && Array.isArray(res.data?.data)) {
           setCourses(res.data.data);
-        } else if (res.ok && Array.isArray(res.data as any)) {
-          setCourses(res.data as any);
+        } else if (res.ok && Array.isArray(res.data)) {
+          setCourses(res.data as unknown as RealCourse[]);
         } else {
           setErrorMsg(res.message || "تعذر تحميل قائمة الدورات التدريبية.");
         }
-      } catch (err: any) {
-        setErrorMsg(err?.message || "تعذر الاتصال بالخادم.");
+      } catch (err: unknown) {
+        setErrorMsg(
+          err instanceof Error ? err.message : "تعذر الاتصال بالخادم."
+        );
       } finally {
         setLoading(false);
       }
@@ -269,16 +271,27 @@ export default function CourseListPage() {
             </div>
 
             <div className="row g-4">
-              {featuredCourses.slice(0, 3).map((prog) => (
+              {featuredCourses.slice(0, 3).map((prog) => {
+                const liveTod =
+                  prog.id === "technical-office-diploma"
+                    ? courses.find((course) =>
+                        course.title.includes("دبلومة المكتب الفني")
+                      )
+                    : undefined;
+                const programImage = liveTod?.image_url || prog.image;
+                const usesLiveImage = Boolean(liveTod?.image_url);
+
+                return (
                 <div key={prog.id} className="col-lg-4 col-md-6 d-flex">
                   <div className="card w-100 border rounded-4 overflow-hidden bg-white shadow-sm d-flex flex-column">
                     <div className="position-relative" style={{ height: "180px", backgroundColor: "#1e293b" }}>
                       <Image
-                        src={prog.image}
+                        src={programImage}
                         alt={prog.title}
                         fill
                         sizes="(max-width: 768px) 100vw, 33vw"
                         className="object-fit-cover opacity-90"
+                        unoptimized={usesLiveImage}
                       />
                       <span className="position-absolute top-0 end-0 m-3 badge bg-dark bg-opacity-75 rounded-pill">
                         {prog.category}
@@ -296,7 +309,8 @@ export default function CourseListPage() {
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>

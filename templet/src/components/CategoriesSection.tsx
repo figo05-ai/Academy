@@ -4,10 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { categoriesData } from "@/data/categories";
+import { apiRequest } from "@/lib/api";
+
+interface LiveCourseImage {
+  uuid: string;
+  title: string;
+  image_url: string | null;
+}
 
 export default function CategoriesSection() {
   const headingRef = useRef<HTMLDivElement>(null);
   const [isVisible, setIsVisible] = useState(false);
+  const [technicalOfficeImage, setTechnicalOfficeImage] = useState<string | null>(null);
 
   useEffect(() => {
     const target = headingRef.current;
@@ -35,6 +43,30 @@ export default function CategoriesSection() {
     };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+
+    apiRequest<{ success: boolean; data: LiveCourseImage[] }>("/v1/courses")
+      .then((response) => {
+        const courses = response.data?.data;
+        if (!cancelled && response.ok && Array.isArray(courses)) {
+          const technicalOffice = courses.find((course) =>
+            course.title.includes("دبلومة المكتب الفني")
+          );
+          if (technicalOffice?.image_url) {
+            setTechnicalOfficeImage(technicalOffice.image_url);
+          }
+        }
+      })
+      .catch(() => {
+        // Keep the curated category image if the live catalogue is unavailable.
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
     <section id="category" className="categories_section section_padding" dir="rtl">
       <div className="container" dir="rtl">
@@ -53,7 +85,14 @@ export default function CategoriesSection() {
 
         {/* Categories Cards Grid: 4 cards on desktop (col-xl-3 col-lg-3), 2 on tablet (col-md-6), 1 on mobile (col-12) */}
         <div className="row g-4 categories_cards_row" dir="rtl">
-          {categoriesData.map((category, index) => (
+          {categoriesData.map((category, index) => {
+            const usesLiveImage =
+              category.id === "technical-office" && Boolean(technicalOfficeImage);
+            const categoryImage = usesLiveImage
+              ? technicalOfficeImage!
+              : category.image;
+
+            return (
             <div key={category.id} className="col-xl-3 col-lg-3 col-md-6 col-12 d-flex">
               <article
                 className={`category_card_item w-100 ${isVisible ? "is_revealed" : ""}`}
@@ -65,13 +104,14 @@ export default function CategoriesSection() {
                 {/* 1. Top Image Area */}
                 <div className="category_card_image_wrapper">
                   <Image
-                    src={category.image}
+                    src={categoryImage}
                     alt={category.title}
                     width={600}
                     height={380}
                     className="category_card_img"
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 25vw"
                     priority={index < 2}
+                    unoptimized={usesLiveImage}
                   />
                 </div>
 
@@ -91,7 +131,8 @@ export default function CategoriesSection() {
                 </div>
               </article>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>
