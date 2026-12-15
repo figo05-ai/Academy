@@ -7,10 +7,9 @@ import { useRef, useState, FormEvent } from "react";
 import { footerCompanyInfo } from "@/data/footer";
 import { ACADEMY_SOCIAL_LINKS } from "@/data/social";
 
-const FORMSUBMIT_ENDPOINT =
-  "https://formsubmit.co/ajax/info@landscape-tech-office.com";
+const CONTACT_ENDPOINT = "/api/contact";
 
-type SendStatus = "idle" | "sending" | "success" | "activation" | "error";
+type SendStatus = "idle" | "sending" | "success" | "error";
 
 export default function ContactPage() {
   const formRef = useRef<HTMLFormElement>(null);
@@ -47,7 +46,7 @@ export default function ContactPage() {
     setWhatsappSent(false);
 
     try {
-      const response = await fetch(FORMSUBMIT_ENDPOINT, {
+      const response = await fetch(CONTACT_ENDPOINT, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -59,34 +58,23 @@ export default function ContactPage() {
           phone,
           subject,
           message,
-          _subject: `رسالة جديدة من موقع الأكاديمية: ${subject}`,
-          _template: "table",
-          _captcha: "false",
-          _replyto: email,
+          honey: String(data.get("_honey") || ""),
         }),
       });
 
       const result = await response.json().catch(() => null);
-      const succeeded =
-        Boolean(result) &&
-        (result.success === true || result.success === "true");
-      const needsActivation = /activat/i.test(String(result?.message || ""));
 
-      if (succeeded) {
+      if (response.ok && result?.success) {
         setSendStatus("success");
         setFeedback(
           "تم إرسال رسالتك بنجاح إلى بريد الأكاديمية. سنتواصل معك في أقرب وقت."
         );
         form.reset();
-      } else if (needsActivation) {
-        setSendStatus("activation");
-        setFeedback(
-          "خدمة إرسال البريد تحتاج تفعيلاً لمرة واحدة من إدارة الأكاديمية. تم إرسال رابط التفعيل إلى بريد الأكاديمية، ويمكنك التواصل عبر واتساب في الوقت الحالي."
-        );
       } else {
         setSendStatus("error");
         setFeedback(
-          "تعذر إرسال الرسالة عبر البريد الآن. جرّب مرة أخرى أو تواصل معنا عبر واتساب."
+          result?.message ||
+            "تعذر إرسال الرسالة عبر البريد الآن. جرّب مرة أخرى أو تواصل معنا عبر واتساب."
         );
       }
     } catch {
