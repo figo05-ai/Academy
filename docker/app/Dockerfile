@@ -57,7 +57,13 @@ RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
        'opcache.validate_timestamps=0' \
        'realpath_cache_size=4096K' \
        'realpath_cache_ttl=600' \
-       > "$PHP_INI_DIR/conf.d/zz-production.ini"
+       > "$PHP_INI_DIR/conf.d/zz-production.ini" \
+    && printf '%s\n' \
+       'upload_max_filesize=2048M' \
+       'post_max_size=2100M' \
+       'max_input_time=1800' \
+       'max_execution_time=1800' \
+       > "$PHP_INI_DIR/conf.d/zzz-uploads.ini"
 
 FROM php-runtime AS backend
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
