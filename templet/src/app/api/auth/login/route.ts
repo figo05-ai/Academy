@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { normalizeApiError, normalizeNetworkError } from "@/lib/messages";
+import { sessionCookieHeaders } from "@/lib/auth-cookie";
 
 const LARAVEL_API_URL = process.env.BACKEND_INTERNAL_URL
   ? `${process.env.BACKEND_INTERNAL_URL.replace(/\/+$/, "")}/api`
@@ -66,23 +66,17 @@ export async function POST(request: NextRequest) {
     }
 
     // Set secure HTTP-only cookie with the token
-    const cookieStore = await cookies();
-    const isSecure = process.env.NODE_ENV === "production" || request.nextUrl.protocol === "https:";
     const sessionLifetimeSeconds = (Number(process.env.SESSION_LIFETIME_MINUTES) || 120) * 60;
-    cookieStore.set("academy_session", data.token, {
-      httpOnly: true,
-      secure: isSecure,
-      sameSite: "lax",
-      path: "/",
-      // Match the Laravel-issued browser token lifetime; never outlive the token.
-      maxAge: sessionLifetimeSeconds,
-    });
-
-    return NextResponse.json({
+    const response = NextResponse.json({
       ok: true,
       user: data.user,
       message: "تم تسجيل الدخول بنجاح.",
     });
+    // Match the Laravel-issued browser token lifetime; never outlive the token.
+    for (const header of sessionCookieHeaders(request, data.token, sessionLifetimeSeconds)) {
+      response.headers.append("Set-Cookie", header);
+    }
+    return response;
   } catch {
     const normalized = normalizeNetworkError();
     return NextResponse.json(

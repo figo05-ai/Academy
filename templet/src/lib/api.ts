@@ -28,27 +28,55 @@ export interface ApiResponse<T = any> {
   errorCode?: string;
 }
 
+export interface ApiRequestOptions extends RequestInit {
+  /** Route this request through the direct-origin upload subdomain in production. */
+  directUpload?: boolean;
+}
+
+const PRODUCTION_UPLOAD_ORIGIN = "https://upload.landscape-tech-office.com";
+
+function resolveDirectUploadOrigin(): string | null {
+  const configured = process.env.NEXT_PUBLIC_UPLOAD_ORIGIN?.trim().replace(/\/+$/, "");
+  if (configured) return configured;
+
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname.toLowerCase();
+    if (host === "landscape-tech-office.com" || host === "www.landscape-tech-office.com") {
+      return PRODUCTION_UPLOAD_ORIGIN;
+    }
+  }
+  return null;
+}
+
 export async function apiRequest<T = any>(
   endpoint: string,
-  options: RequestInit = {}
+  options: ApiRequestOptions = {}
 ): Promise<ApiResponse<T>> {
+  const { directUpload = false, ...requestOptions } = options;
   const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
-  const url = cleanEndpoint.startsWith("/api") ? cleanEndpoint : `/api${cleanEndpoint}`;
+  const uploadOrigin = directUpload ? resolveDirectUploadOrigin() : null;
+  const apiPath = cleanEndpoint.startsWith("/api") ? cleanEndpoint.slice(4) : cleanEndpoint;
+  const url = uploadOrigin
+    ? `${uploadOrigin}/api${apiPath}`
+    : cleanEndpoint.startsWith("/api")
+      ? cleanEndpoint
+      : `/api${cleanEndpoint}`;
 
   const headers: Record<string, string> = {
     Accept: "application/json",
-    ...(options.headers as Record<string, string>),
+    ...(requestOptions.headers as Record<string, string>),
   };
 
-  if (options.body && !(options.body instanceof FormData) && !headers["Content-Type"]) {
+  if (requestOptions.body && !(requestOptions.body instanceof FormData) && !headers["Content-Type"]) {
     headers["Content-Type"] = "application/json";
   }
 
   try {
     const res = await fetch(url, {
-      ...options,
+      ...requestOptions,
       headers,
-      credentials: "same-origin", // Automatically sends first-party academy_session HTTP-only cookie
+      // Direct uploads are same-site cross-origin and need the shared HttpOnly cookie.
+      credentials: uploadOrigin ? "include" : "same-origin",
     });
 
     const contentType = res.headers.get("content-type") || "";

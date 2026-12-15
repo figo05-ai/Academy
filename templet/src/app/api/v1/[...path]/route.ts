@@ -1,10 +1,42 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { normalizeApiError, normalizeNetworkError, translateKnownMessage } from "@/lib/messages";
+import { expiredSessionCookieHeaders, SESSION_COOKIE_NAME } from "@/lib/auth-cookie";
 
 const LARAVEL_API_URL = process.env.BACKEND_INTERNAL_URL
   ? `${process.env.BACKEND_INTERNAL_URL.replace(/\/+$/, "")}/api`
   : (process.env.LARAVEL_API_URL || "http://127.0.0.1:8000/api");
+
+const SITE_HOST = (process.env.SITE_HOST || "landscape-tech-office.com").toLowerCase();
+const UPLOAD_HOST = (process.env.UPLOAD_HOST || `upload.${SITE_HOST}`).toLowerCase();
+const ALLOWED_UPLOAD_ORIGIN_HOSTS = new Set([
+  SITE_HOST,
+  `www.${SITE_HOST}`,
+]);
+
+function crossOriginAllowedOrigin(request: NextRequest): string | null {
+  const origin = request.headers.get("origin");
+  if (!origin) return null;
+
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== "https:" && process.env.NODE_ENV === "production") {
+      return null;
+    }
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return null;
+    }
+
+    const requestHost = (request.headers.get("host") || request.nextUrl.host)
+      .split(":")[0]
+      .toLowerCase();
+    if (requestHost !== UPLOAD_HOST) return null;
+    if (!ALLOWED_UPLOAD_ORIGIN_HOSTS.has(parsed.host.toLowerCase())) return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
 
 function isOriginAllowed(request: NextRequest): boolean {
   const origin = request.headers.get("origin");
@@ -24,13 +56,28 @@ function isOriginAllowed(request: NextRequest): boolean {
   try {
     const originHost = new URL(origin).host;
     const host = request.headers.get("host");
-    return originHost === host;
+    if (originHost === host) return true;
   } catch {
     return false;
   }
+  return crossOriginAllowedOrigin(request) !== null;
 }
 
-async function forwardRequest(request: NextRequest, params: { path: string[] }) {
+function withCors(request: NextRequest, response: NextResponse): NextResponse {
+  const allowedOrigin = crossOriginAllowedOrigin(request);
+  if (!allowedOrigin) return response;
+
+  response.headers.set("Access-Control-Allow-Origin", allowedOrigin);
+  response.headers.set("Access-Control-Allow-Credentials", "true");
+  response.headers.append("Vary", "Origin");
+  return response;
+}
+
+async function forwardRequest(
+  request: NextRequest,
+  params: { path: string[] },
+  extraSetCookies: string[]
+) {
   try {
     // CSRF / Origin protection on mutations
     if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
@@ -48,7 +95,7 @@ async function forwardRequest(request: NextRequest, params: { path: string[] }) 
     const targetUrl = `${LARAVEL_API_URL}/v1/${subpath}${search}`;
 
     const cookieStore = await cookies();
-    const rawToken = cookieStore.get("academy_session")?.value;
+    const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
     const cookieToken = rawToken ? decodeURIComponent(rawToken) : undefined;
 
     // Plugin clients authenticate with their own scoped Sanctum Bearer token.
@@ -88,11 +135,11 @@ async function forwardRequest(request: NextRequest, params: { path: string[] }) 
     };
 
     if (["POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
-      // Configurable upload capacity ceiling (defaults to 500MB to support variable round image requirements at 20MB per file)
+      // Configurable upload capacity ceiling; default matches PHP post_max_size (2100M).
       const contentLength = request.headers.get("content-length");
       const MAX_PAYLOAD_CEILING = process.env.MAX_UPLOAD_PAYLOAD_BYTES
         ? parseInt(process.env.MAX_UPLOAD_PAYLOAD_BYTES, 10)
-        : 500 * 1024 * 1024;
+        : 2100 * 1024 * 1024;
       if (contentLength && parseInt(contentLength, 10) > MAX_PAYLOAD_CEILING) {
         return NextResponse.json(
           { message: "حجم الطلب الإجمالي يتجاوز الحد الأقصى المسموح به لخادم الرفع." },
@@ -104,7 +151,7 @@ async function forwardRequest(request: NextRequest, params: { path: string[] }) 
         const parsedLen = contentLength ? parseInt(contentLength, 10) : 0;
         if (parsedLen > 50 * 1024 * 1024 && request.body) {
           options.body = request.body;
-          // @ts-ignore - Node.js fetch requires duplex: 'half' for streaming bodies
+          // @ts-expect-error - Node.js fetch requires duplex: 'half' for streaming bodies
           options.duplex = "half";
         } else {
           const arrayBuf = await request.arrayBuffer();
@@ -124,8 +171,8 @@ async function forwardRequest(request: NextRequest, params: { path: string[] }) 
     });
 
     if (res.status === 401 && token) {
-      // If token became invalid/revoked on server, clear cookie
-      cookieStore.delete("academy_session");
+      // If token became invalid/revoked on server, clear the shared and legacy cookies.
+      extraSetCookies.push(...expiredSessionCookieHeaders(request));
     }
 
     const responseContentType = res.headers.get("content-type") || "";
@@ -180,27 +227,53 @@ async function forwardRequest(request: NextRequest, params: { path: string[] }) 
   }
 }
 
-export async function GET(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
+async function handleRequest(
+  request: NextRequest,
+  params: Promise<{ path: string[] }>
+) {
   const resolved = await params;
-  return forwardRequest(request, resolved);
+  const extraSetCookies: string[] = [];
+  const response = await forwardRequest(request, resolved, extraSetCookies);
+  for (const header of extraSetCookies) {
+    response.headers.append("Set-Cookie", header);
+  }
+  return withCors(request, response);
+}
+
+export async function GET(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
+  return handleRequest(request, params);
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
-  const resolved = await params;
-  return forwardRequest(request, resolved);
+  return handleRequest(request, params);
 }
 
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
-  const resolved = await params;
-  return forwardRequest(request, resolved);
+  return handleRequest(request, params);
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
-  const resolved = await params;
-  return forwardRequest(request, resolved);
+  return handleRequest(request, params);
 }
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
-  const resolved = await params;
-  return forwardRequest(request, resolved);
+  return handleRequest(request, params);
+}
+
+export async function OPTIONS(request: NextRequest) {
+  const headers: Record<string, string> = {
+    Allow: "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS",
+  };
+  const allowedOrigin = crossOriginAllowedOrigin(request);
+  if (allowedOrigin) {
+    headers["Access-Control-Allow-Origin"] = allowedOrigin;
+    headers["Access-Control-Allow-Credentials"] = "true";
+    headers["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS";
+    headers["Access-Control-Allow-Headers"] =
+      request.headers.get("access-control-request-headers") || "Content-Type, Accept";
+    headers["Access-Control-Max-Age"] = "600";
+    headers.Vary = "Origin";
+  }
+
+  return new NextResponse(null, { status: 204, headers });
 }

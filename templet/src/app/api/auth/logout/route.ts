@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { normalizeNetworkError } from "@/lib/messages";
+import { expiredSessionCookieHeaders, SESSION_COOKIE_NAME } from "@/lib/auth-cookie";
 
 const LARAVEL_API_URL = process.env.BACKEND_INTERNAL_URL
   ? `${process.env.BACKEND_INTERNAL_URL.replace(/\/+$/, "")}/api`
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest) {
     }
 
     const cookieStore = await cookies();
-    const rawToken = cookieStore.get("academy_session")?.value;
+    const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
     const token = rawToken ? decodeURIComponent(rawToken) : undefined;
 
     if (token) {
@@ -57,20 +58,15 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Always clear the session cookie across all paths
-    cookieStore.set("academy_session", "", {
-      path: "/",
-      maxAge: 0,
-      expires: new Date(0),
-      httpOnly: true,
-      sameSite: "lax",
-    });
-    cookieStore.delete("academy_session");
-
-    return NextResponse.json({
+    // Always clear both the shared domain cookie and any legacy host-only cookie.
+    const response = NextResponse.json({
       ok: true,
       message: "تم تسجيل الخروج بنجاح.",
     });
+    for (const header of expiredSessionCookieHeaders(request)) {
+      response.headers.append("Set-Cookie", header);
+    }
+    return response;
   } catch {
     const normalized = normalizeNetworkError();
     return NextResponse.json(

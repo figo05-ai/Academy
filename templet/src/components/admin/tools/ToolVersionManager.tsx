@@ -37,7 +37,7 @@ export default function ToolVersionManager({ toolUuid, versions, onChange }: { t
     if (!form.installer_filename) fd.set("installer_filename", fileRef.current.files[0].name);
     fd.append("installer", fileRef.current.files[0]);
     const timer = setInterval(() => setProgress((p) => Math.min(90, p + 10)), 300);
-    const res = await apiRequest<any>(`/v1/admin/tools/${toolUuid}/versions`, { method: "POST", body: fd });
+    const res = await apiRequest<any>(`/v1/admin/tools/${toolUuid}/versions`, { method: "POST", body: fd, directUpload: true });
     clearInterval(timer); setProgress(100); setBusy(false);
     if (!res.ok) { setError(res.message || "تعذر رفع الإصدار."); return; }
     setShowForm(false);

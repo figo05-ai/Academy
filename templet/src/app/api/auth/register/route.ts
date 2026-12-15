@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { normalizeApiError, normalizeNetworkError } from "@/lib/messages";
+import { sessionCookieHeaders } from "@/lib/auth-cookie";
 
 const LARAVEL_API_URL = process.env.BACKEND_INTERNAL_URL
   ? `${process.env.BACKEND_INTERNAL_URL.replace(/\/+$/, "")}/api`
@@ -65,21 +65,15 @@ export async function POST(request: NextRequest) {
     }
 
     // Set secure HTTP-only cookie with the token
-    const cookieStore = await cookies();
-    const isSecure = process.env.NODE_ENV === "production" || request.nextUrl.protocol === "https:";
-    cookieStore.set("academy_session", data.token, {
-      httpOnly: true,
-      secure: isSecure,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 60 * 24 * 30, // 30 days
-    });
-
-    return NextResponse.json({
+    const response = NextResponse.json({
       ok: true,
       user: data.user,
       message: data.message || "تم إنشاء الحساب بنجاح.",
     });
+    for (const header of sessionCookieHeaders(request, data.token, 60 * 60 * 24 * 30)) {
+      response.headers.append("Set-Cookie", header);
+    }
+    return response;
   } catch {
     const normalized = normalizeNetworkError();
     return NextResponse.json(
