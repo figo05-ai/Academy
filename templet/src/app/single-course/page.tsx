@@ -10,6 +10,8 @@ import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 import { teamData } from "@/data/instructors";
 import { trainingPageData } from "@/data/training";
+import { getTraineeWorkForProgram } from "@/data/traineeWork";
+import TraineeWorkShowcase from "@/components/training/TraineeWorkShowcase";
 
 interface SessionItem {
   id: number;
@@ -191,6 +193,8 @@ function CourseContent() {
       bio: profile?.bio || null,
     };
   });
+
+  const traineeWork = getTraineeWorkForProgram(course.training_program);
 
   return (
     <>
@@ -526,6 +530,15 @@ function CourseContent() {
           </div>
         </div>
       </section>
+
+      {traineeWork && (
+        <TraineeWorkShowcase
+          id="trainee-work-course"
+          heading={`${traineeWork.meta.courseHeadingPrefix} ${course.title}`}
+          subtitle={`نماذج حقيقية من مشاريع وأعمال متدربينا في ${course.title}.`}
+          rows={traineeWork.gallery.rows}
+        />
+      )}
     </>
   );
 }

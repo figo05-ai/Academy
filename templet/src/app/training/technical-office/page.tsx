@@ -6,6 +6,8 @@ import PathwayNav from "@/components/training/PathwayNav";
 import TechnicalOfficeSection from "@/components/training/TechnicalOfficeSection";
 import DiplomaBrochureSection from "@/components/training/DiplomaBrochureSection";
 import TrainingCta from "@/components/training/TrainingCta";
+import TraineeWorkShowcase from "@/components/training/TraineeWorkShowcase";
+import { traineeWorkByProgram, traineeWorkGalleries } from "@/data/traineeWork";
 
 export const metadata: Metadata = {
   title: "دبلومة المكتب الفني الشاملة (TOD) | المكتب الفني لأعمال اللآندسكيب",
@@ -25,6 +27,12 @@ export default function TechnicalOfficePathwayPage() {
       <PathwayNav active="technical-office" />
       <TechnicalOfficeSection />
       <DiplomaBrochureSection />
+      <TraineeWorkShowcase
+        id="trainee-work-technical-office"
+        heading={traineeWorkByProgram.technical_office_diploma.pathwayHeading}
+        subtitle={traineeWorkByProgram.technical_office_diploma.pathwaySubtitle}
+        rows={traineeWorkGalleries["technical-office"].rows}
+      />
       <TrainingCta />
       <Footer />
     </main>

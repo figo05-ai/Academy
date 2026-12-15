@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import { trainingPageData } from "@/data/training";
+import { traineeWorkGalleries } from "@/data/traineeWork";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
 
 export default function TraineeWorkSection() {
@@ -25,15 +26,15 @@ export default function TraineeWorkSection() {
     },
     {
       id: "irrigation",
-      title: "أعمال شبكات الري",
-      rows: [],
-      empty: "أعمال متدربي شبكات الري قيد الإضافة بعد اعتماد النماذج الرسمية.",
+      title: traineeWorkGalleries.irrigation.title,
+      rows: traineeWorkGalleries.irrigation.rows,
+      empty: "",
     },
     {
       id: "technical-office",
-      title: "أعمال المكتب الفني",
-      rows: [],
-      empty: "أعمال متدربي المكتب الفني قيد الإضافة بعد اعتماد النماذج الرسمية.",
+      title: traineeWorkGalleries["technical-office"].title,
+      rows: traineeWorkGalleries["technical-office"].rows,
+      empty: "",
     },
   ];
 

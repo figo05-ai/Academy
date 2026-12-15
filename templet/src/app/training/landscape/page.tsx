@@ -5,6 +5,8 @@ import PathwayHero from "@/components/training/PathwayHero";
 import PathwayNav from "@/components/training/PathwayNav";
 import LandscapeCourses from "@/components/training/LandscapeCourses";
 import TrainingCta from "@/components/training/TrainingCta";
+import TraineeWorkShowcase from "@/components/training/TraineeWorkShowcase";
+import { traineeWorkByProgram, traineeWorkGalleries } from "@/data/traineeWork";
 
 export const metadata: Metadata = {
   title: "مسارات تصميم اللآندسكيب | المكتب الفني لأعمال اللآندسكيب",
@@ -23,6 +25,12 @@ export default function LandscapePathwayPage() {
       />
       <PathwayNav active="landscape" />
       <LandscapeCourses />
+      <TraineeWorkShowcase
+        id="trainee-work-landscape"
+        heading={traineeWorkByProgram.landscape_design.pathwayHeading}
+        subtitle={traineeWorkByProgram.landscape_design.pathwaySubtitle}
+        rows={traineeWorkGalleries.landscape.rows}
+      />
       <TrainingCta />
       <Footer />
     </main>

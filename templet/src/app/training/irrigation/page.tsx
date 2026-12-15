@@ -5,6 +5,8 @@ import PathwayHero from "@/components/training/PathwayHero";
 import PathwayNav from "@/components/training/PathwayNav";
 import IrrigationSection from "@/components/training/IrrigationSection";
 import TrainingCta from "@/components/training/TrainingCta";
+import TraineeWorkShowcase from "@/components/training/TraineeWorkShowcase";
+import { traineeWorkByProgram, traineeWorkGalleries } from "@/data/traineeWork";
 
 export const metadata: Metadata = {
   title: "مسارات تصميم شبكات الري | المكتب الفني لأعمال اللآندسكيب",
@@ -23,6 +25,12 @@ export default function IrrigationPathwayPage() {
       />
       <PathwayNav active="irrigation" />
       <IrrigationSection />
+      <TraineeWorkShowcase
+        id="trainee-work-irrigation"
+        heading={traineeWorkByProgram.irrigation.pathwayHeading}
+        subtitle={traineeWorkByProgram.irrigation.pathwaySubtitle}
+        rows={traineeWorkGalleries.irrigation.rows}
+      />
       <TrainingCta />
       <Footer />
     </main>
