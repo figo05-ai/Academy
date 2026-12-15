@@ -1,0 +1,105 @@
+.float {
+  position: fixed;
+  right: clamp(16px, 2.4vw, 28px);
+  bottom: clamp(16px, 2.4vw, 28px);
+  z-index: 1025;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 58px;
+  block-size: 58px;
+  border-radius: 50%;
+  background: #25d366;
+  color: #ffffff;
+  text-decoration: none;
+  box-shadow:
+    0 12px 28px -8px rgba(18, 140, 76, 0.6),
+    0 4px 12px rgba(18, 140, 76, 0.18);
+  animation: whatsappFloat 4.5s ease-in-out infinite;
+  transition:
+    background-color 200ms ease,
+    box-shadow 200ms ease,
+    transform 200ms ease;
+}
+
+.float i {
+  position: relative;
+  z-index: 1;
+  font-size: 1.85rem;
+  line-height: 1;
+}
+
+.float:hover {
+  background: #1fb85a;
+  color: #ffffff;
+  transform: translateY(-3px) scale(1.04);
+  box-shadow:
+    0 18px 34px -10px rgba(18, 140, 76, 0.7),
+    0 6px 16px rgba(18, 140, 76, 0.22);
+  animation-play-state: paused;
+}
+
+.float:focus-visible {
+  outline: 3px solid var(--accent-lime);
+  outline-offset: 4px;
+}
+
+.pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid rgba(37, 211, 102, 0.55);
+  animation: whatsappPulse 3s ease-out infinite;
+  pointer-events: none;
+}
+
+@keyframes whatsappFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes whatsappPulse {
+  0% {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  65%,
+  100% {
+    opacity: 0;
+    transform: scale(1.55);
+  }
+}
+
+@media (max-width: 575px) {
+  .float {
+    inline-size: 54px;
+    block-size: 54px;
+    right: 16px;
+    bottom: 16px;
+  }
+
+  .float i {
+    font-size: 1.7rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .float,
+  .pulse {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .float:hover {
+    transform: none;
+  }
+
+  .pulse {
+    display: none;
+  }
+}
