@@ -48,11 +48,7 @@ function resolveDirectUploadOrigin(): string | null {
   return null;
 }
 
-export async function apiRequest<T = any>(
-  endpoint: string,
-  options: ApiRequestOptions = {}
-): Promise<ApiResponse<T>> {
-  const { directUpload = false, ...requestOptions } = options;
+function resolveApiTarget(endpoint: string, directUpload: boolean) {
   const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
   const uploadOrigin = directUpload ? resolveDirectUploadOrigin() : null;
   const apiPath = cleanEndpoint.startsWith("/api") ? cleanEndpoint.slice(4) : cleanEndpoint;
@@ -61,6 +57,21 @@ export async function apiRequest<T = any>(
     : cleanEndpoint.startsWith("/api")
       ? cleanEndpoint
       : `/api${cleanEndpoint}`;
+  return { uploadOrigin, url };
+}
+
+export interface UploadProgress {
+  loaded: number;
+  total: number;
+  percent: number;
+}
+
+export async function apiRequest<T = any>(
+  endpoint: string,
+  options: ApiRequestOptions = {}
+): Promise<ApiResponse<T>> {
+  const { directUpload = false, ...requestOptions } = options;
+  const { uploadOrigin, url } = resolveApiTarget(endpoint, directUpload);
 
   const headers: Record<string, string> = {
     Accept: "application/json",
@@ -115,6 +126,87 @@ export async function apiRequest<T = any>(
       fieldErrors: normalized.fieldErrors,
     };
   }
+}
+
+/**
+ * Multipart upload with real upload-progress callbacks (used by the admin
+ * installer upload so the UI can show percentage, elapsed time, and ETA).
+ */
+export function apiUpload<T = unknown>(
+  endpoint: string,
+  options: {
+    body: FormData;
+    directUpload?: boolean;
+    onProgress?: (progress: UploadProgress) => void;
+  }
+): Promise<ApiResponse<T>> {
+  const { body, directUpload = false, onProgress } = options;
+  const { uploadOrigin, url } = resolveApiTarget(endpoint, directUpload);
+
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url, true);
+    xhr.withCredentials = Boolean(uploadOrigin);
+    xhr.setRequestHeader("Accept", "application/json");
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress?.({
+          loaded: event.loaded,
+          total: event.total,
+          percent: Math.min(100, Math.round((event.loaded / event.total) * 100)),
+        });
+      }
+    };
+
+    const resolveNetworkError = () => {
+      const normalized = normalizeNetworkError();
+      resolve({
+        ok: false,
+        status: 0,
+        message: normalized.message,
+        fieldErrors: normalized.fieldErrors,
+      });
+    };
+
+    xhr.onload = () => {
+      const contentType = xhr.getResponseHeader("content-type") || "";
+      let json: Record<string, unknown> | null = null;
+      if (contentType.includes("application/json")) {
+        try {
+          const parsed: unknown = JSON.parse(xhr.responseText);
+          json = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
+            ? (parsed as Record<string, unknown>)
+            : null;
+        } catch {
+          json = null;
+        }
+      } else {
+        json = { message: xhr.responseText };
+      }
+
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve({ ok: true, status: xhr.status, data: json as T });
+        return;
+      }
+
+      const normalized = normalizeApiError(json, xhr.status);
+      resolve({
+        ok: false,
+        status: xhr.status,
+        message: normalized.message,
+        errors: json?.errors as Record<string, string[]> | undefined,
+        fieldErrors: normalized.fieldErrors,
+        errorCode: normalized.code,
+        data: json as T,
+      });
+    };
+
+    xhr.onerror = resolveNetworkError;
+    xhr.onabort = resolveNetworkError;
+    xhr.ontimeout = resolveNetworkError;
+    xhr.send(body);
+  });
 }
 
 /**

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, apiUpload } from "@/lib/api";
 import { useFeedback } from "@/components/ui/FeedbackProvider";
 import { EmptyState, Field, SectionCard, Toggle } from "./ToolFormPrimitives";
 
@@ -45,11 +45,20 @@ function formatFileSize(bytes: number) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
+function formatDuration(totalSeconds: number) {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const minutes = Math.floor(safe / 60);
+  const seconds = safe % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
 export default function ToolVersionManager({ toolUuid, versions, onChange }: { toolUuid: string; versions: VersionRow[]; onChange: () => Promise<void> | void }) {
   const feedback = useFeedback();
   const [showForm, setShowForm] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const [uploadPhase, setUploadPhase] = useState<"idle" | "uploading" | "processing">("idle");
+  const [uploadProgress, setUploadProgress] = useState({ loaded: 0, total: 0, percent: 0 });
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState({ version_number: "", release_date: "", release_notes: "", supported_os: "", compatible_versions: "", architecture: "64-bit", installer_filename: "", status: "draft", is_current: false, is_download_available: true });
@@ -57,20 +66,43 @@ export default function ToolVersionManager({ toolUuid, versions, onChange }: { t
 
   const upload = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fileRef.current?.files?.[0]) { setError("اختر ملف التثبيت أولاً."); return; }
-    setBusy(true); setError(null); setProgress(10);
-    const fd = new FormData();
-    Object.entries(form).forEach(([key, value]) => fd.append(key, typeof value === "boolean" ? (value ? "1" : "0") : value));
-    if (!form.installer_filename) fd.set("installer_filename", fileRef.current.files[0].name);
-    fd.append("installer", fileRef.current.files[0]);
-    const timer = setInterval(() => setProgress((p) => Math.min(90, p + 10)), 300);
-    const res = await apiRequest<{ message?: string }>(`/v1/admin/tools/${toolUuid}/versions`, { method: "POST", body: fd, directUpload: true });
-    clearInterval(timer); setProgress(100); setBusy(false);
-    if (!res.ok) { setError(res.message || "تعذر رفع الإصدار."); return; }
-    feedback.success("تم رفع الإصدار بنجاح.");
-    setShowForm(false);
-    setForm({ version_number: "", release_date: "", release_notes: "", supported_os: "", compatible_versions: "", architecture: "64-bit", installer_filename: "", status: "draft", is_current: false, is_download_available: true });
-    await onChange();
+    const file = fileRef.current?.files?.[0];
+    if (!file) { setError("اختر ملف التثبيت أولاً."); return; }
+    setBusy(true); setError(null);
+    setUploadPhase("uploading");
+    setUploadProgress({ loaded: 0, total: file.size, percent: 0 });
+    setElapsedSeconds(0);
+    const startedAt = Date.now();
+    const timer = setInterval(() => {
+      setElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000));
+    }, 250);
+
+    try {
+      const fd = new FormData();
+      Object.entries(form).forEach(([key, value]) => fd.append(key, typeof value === "boolean" ? (value ? "1" : "0") : value));
+      if (!form.installer_filename) fd.set("installer_filename", file.name);
+      fd.append("installer", file);
+
+      const res = await apiUpload<{ message?: string }>(`/v1/admin/tools/${toolUuid}/versions`, {
+        body: fd,
+        directUpload: true,
+        onProgress: (progress) => {
+          setUploadProgress(progress);
+          if (progress.percent >= 100) setUploadPhase("processing");
+        },
+      });
+      if (!res.ok) { setError(res.message || "تعذر رفع الإصدار."); return; }
+      feedback.success("تم رفع الإصدار بنجاح.");
+      setShowForm(false);
+      setForm({ version_number: "", release_date: "", release_notes: "", supported_os: "", compatible_versions: "", architecture: "64-bit", installer_filename: "", status: "draft", is_current: false, is_download_available: true });
+      await onChange();
+    } finally {
+      clearInterval(timer);
+      setBusy(false);
+      setUploadPhase("idle");
+      setUploadProgress({ loaded: 0, total: 0, percent: 0 });
+      setElapsedSeconds(0);
+    }
   };
 
   const setCurrent = async (version: VersionRow) => {
@@ -108,6 +140,14 @@ export default function ToolVersionManager({ toolUuid, versions, onChange }: { t
     setBusy(false);
   };
 
+  const uploadSpeed = uploadPhase === "uploading" && elapsedSeconds > 0 && uploadProgress.loaded > 0
+    ? uploadProgress.loaded / elapsedSeconds
+    : 0;
+  const remainingBytes = Math.max(0, uploadProgress.total - uploadProgress.loaded);
+  const etaSeconds = uploadSpeed > 0 && remainingBytes > 0
+    ? Math.ceil(remainingBytes / uploadSpeed)
+    : null;
+
   return (
     <SectionCard title="إدارة الإصدارات" icon="fa-solid fa-code-branch" actions={<button type="button" className="btn btn-sm btn-success" onClick={() => setShowForm((v) => !v)}><i className="fas fa-plus ms-1" />إصدار جديد</button>}>
       {error && <div className="alert alert-danger small" role="alert">{error}</div>}
@@ -125,8 +165,49 @@ export default function ToolVersionManager({ toolUuid, versions, onChange }: { t
             <div className="col-12"><Field label="ملاحظات الإصدار"><textarea className="form-control form-control-sm" rows={3} value={form.release_notes} onChange={(e) => setForm({ ...form, release_notes: e.target.value })} /></Field></div>
           </div>
           <div className="mb-2"><Toggle checked={form.is_current} onChange={(v) => setForm({ ...form, is_current: v })} label="تعيينه كإصدار حالي" /></div>
-          {busy && <div className="progress mb-2" style={{ height: 8 }}><div className="progress-bar bg-success" style={{ width: `${progress}%` }} /></div>}
-          <div className="d-flex gap-2"><button className="btn btn-success btn-sm" disabled={busy}>{busy ? "جارٍ الرفع…" : "رفع الإصدار"}</button><button type="button" className="btn btn-light btn-sm border" onClick={() => setShowForm(false)} disabled={busy}>إلغاء</button></div>
+          {busy && (
+            <div className="mb-3" aria-live="polite">
+              <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1 small">
+                <span className="fw-semibold">
+                  {uploadPhase === "processing" ? (
+                    <><i className="fas fa-gear fa-spin me-1" aria-hidden="true" /> جارٍ معالجة الملف على السيرفر…</>
+                  ) : (
+                    <><i className="fas fa-cloud-arrow-up me-1" aria-hidden="true" /> جارٍ رفع الإصدار… {uploadProgress.percent > 0 ? `${uploadProgress.percent}%` : ""}</>
+                  )}
+                </span>
+                {uploadPhase === "uploading" && uploadProgress.total > 0 && (
+                  <span className="text-muted" dir="ltr">
+                    {formatFileSize(uploadProgress.loaded)} / {formatFileSize(uploadProgress.total)}
+                  </span>
+                )}
+              </div>
+              <div className="progress mb-1" role="progressbar" aria-label="تقدم رفع الإصدار" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadPhase === "processing" ? 100 : uploadProgress.percent} style={{ height: 10 }}>
+                <div
+                  className={`progress-bar bg-success ${uploadPhase === "processing" || uploadProgress.percent === 0 ? "progress-bar-striped progress-bar-animated" : ""}`}
+                  style={{ width: `${uploadPhase === "processing" ? 100 : uploadProgress.percent}%`, transition: "width 0.25s ease" }}
+                />
+              </div>
+              <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 small text-muted">
+                <span>
+                  <i className="far fa-clock me-1" aria-hidden="true" />
+                  مضى: <span dir="ltr">{formatDuration(elapsedSeconds)}</span>
+                  {uploadPhase === "uploading" && uploadSpeed > 0 && (
+                    <> · السرعة: <span dir="ltr">{formatFileSize(uploadSpeed)}/ث</span></>
+                  )}
+                </span>
+                <span>
+                  {uploadPhase === "processing" ? (
+                    <>لحظات قليلة للتحقق من الملف وحفظه…</>
+                  ) : etaSeconds !== null ? (
+                    <><i className="fas fa-hourglass-half me-1" aria-hidden="true" /> الوقت المتبقي تقريبًا: <span dir="ltr">{formatDuration(etaSeconds)}</span></>
+                  ) : (
+                    <>جارٍ بدء الرفع…</>
+                  )}
+                </span>
+              </div>
+            </div>
+          )}
+          <div className="d-flex gap-2"><button className="btn btn-success btn-sm" disabled={busy}>{busy ? (uploadPhase === "processing" ? "جارٍ المعالجة…" : "جارٍ الرفع…") : "رفع الإصدار"}</button><button type="button" className="btn btn-light btn-sm border" onClick={() => setShowForm(false)} disabled={busy}>إلغاء</button></div>
         </form>
       )}
       {visibleVersions.length === 0 ? <EmptyState text="لا توجد إصدارات بعد." icon="fa-code-branch" /> : (
