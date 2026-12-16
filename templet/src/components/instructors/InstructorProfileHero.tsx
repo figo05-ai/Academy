@@ -77,7 +77,16 @@ export default function InstructorProfileHero({
                   </div>
                   <div>
                     <h2 className="bio-label h6 fw-bold mb-1 text-emerald-dark">نبذة مهنية معتمدة</h2>
-                    <p className="bio-text mb-0 leading-relaxed text-secondary">{instructor.bio}</p>
+                    <div className="bio-text mb-0 leading-relaxed text-secondary">
+                      {instructor.bio.split(/\r?\n\s*\r?\n/).map((paragraph, index, paragraphs) => (
+                        <p
+                          key={index}
+                          className={index === paragraphs.length - 1 ? "mb-0" : "mb-3"}
+                        >
+                          {paragraph}
+                        </p>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>

@@ -142,8 +142,8 @@ export const trainingPageData = {
       },
       {
         name: "م. ميادة إبراهيم",
-        title: "محاضرة لآندسكيب",
-        catalogRole: "Landscape Instructor",
+        title: "محاضِرة الإظهار المعماري",
+        catalogRole: "Architectural Visualization Instructor",
         company: "المكتب الفني لأعمال اللآندسكيب",
         image: "/images/team/miada-ibrahim.webp",
       },
@@ -301,8 +301,8 @@ export const trainingPageData = {
     subtitle: "Technical Office Diploma — دبلومة شاملة متكاملة (كورس واحد متكامل يضم 8 محاور رئيسية)",
     instructor: {
       name: "م. إسلام الشاعر",
-      title: "المدير العام والمحاضر",
-      catalogRole: "Manager & Instructor",
+      title: "المدير التنفيذي والمؤسس",
+      catalogRole: "Executive Director & Founder",
       company: "المكتب الفني لأعمال اللآندسكيب",
       image: "/images/team/eslam-elshaer.webp",
     },

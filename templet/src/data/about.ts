@@ -28,8 +28,8 @@ export const aboutCompanyData = {
     text: "شركة مسجلة رسمياً متخصصة في تقديم خدمات تدريبية وفنية في مجال اللآندسكيب، ونقدم التدريب الاحترافي للمهندسين والشركات لرفع كفاءتهم وتأهيلهم، إلى جانب خدمات التصميم عن بُعد مع الالتزام بمعايير الجودة.",
     founder: {
       name: "م. إسلام الشاعر",
-      title: "المدير العام والمحاضر",
-      catalogRole: "Manager & Instructor",
+      title: "المدير التنفيذي والمؤسس",
+      catalogRole: "Executive Director & Founder",
       company: "المكتب الفني لأعمال اللآندسكيب",
       image: "/images/team/eslam-elshaer.webp",
     },

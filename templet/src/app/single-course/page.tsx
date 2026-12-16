@@ -339,7 +339,7 @@ function CourseContent() {
                             </h5>
                             <span className="text-muted small d-block mb-2">{instructor.role}</span>
                             {instructor.bio && (
-                              <p className="text-muted small mb-2" style={{ lineHeight: 1.7 }}>
+                              <p className="text-muted small mb-2" style={{ lineHeight: 1.7, whiteSpace: "pre-line" }}>
                                 {instructor.bio}
                               </p>
                             )}
