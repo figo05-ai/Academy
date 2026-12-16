@@ -363,8 +363,12 @@ class CertificateManagementController extends Controller
      */
     public function regeneratePdf(Certificate $certificate): JsonResponse
     {
-        if ($certificate->course_id && ! auth()->user()->canManageCourse($certificate->course_id)) {
-            abort(403, 'Unauthorized access to course.');
+        $user = auth()->user();
+        $authorized = $user?->isSupervisor()
+            || (! empty($certificate->course_id) && $user?->canManageCourse($certificate->course_id));
+
+        if (! $authorized) {
+            abort(403, 'Unauthorized access to certificate.');
         }
 
         if ($certificate->is_historical && ! $certificate->pdf_storage_path) {

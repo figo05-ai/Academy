@@ -45,7 +45,7 @@ class SketchupAuthTest extends TestCase
         $this->licenseStatus($token)->assertOk();
         $license->update(['is_active'=>false]);$this->licenseStatus($token)->assertJsonPath('error_code','LICENSE_INACTIVE');
         $license->update(['is_active'=>true,'expires_at'=>now()->subSecond()]);$this->licenseStatus($token)->assertJsonPath('error_code','LICENSE_EXPIRED');
-        $user->update(['is_active'=>false]);$this->licenseStatus($token)->assertJsonPath('error_code','ACCOUNT_DISABLED');
+        $user->forceFill(['is_active'=>false])->save();$this->licenseStatus($token)->assertJsonPath('error_code','ACCOUNT_DISABLED');
     }
     public function test_token_expiry_and_logout(): void {
         $user=$this->member();$user->sketchupLicense()->create(['is_active'=>true]);
@@ -104,7 +104,7 @@ class SketchupAuthTest extends TestCase
         $this->postJson('http://localhost/api/v1/sketchup/auth/device',['challenge'=>str_repeat('a',64),'remember'=>false])->assertStatus(400);
     }
     public function test_admin_can_grant_and_revoke_without_changing_maxtree(): void {
-        $admin=User::factory()->create(['is_admin'=>true,'is_active'=>true]);$user=$this->member();
+        $admin=User::factory()->create(['is_admin'=>true,'is_supervisor'=>true,'is_active'=>true]);$user=$this->member();
         $user->maxtreeLicense()->create(['is_active'=>true]);
         $url='https://localhost/admin/users/'.$user->id.'/sketchup-license';
         $this->actingAs($admin)->putJson($url,['is_active'=>true,'expires_at'=>now()->addDay()->toIso8601String()])->assertOk();
@@ -116,7 +116,7 @@ class SketchupAuthTest extends TestCase
         $this->actingAs($user)->putJson($url,['is_active'=>true])->assertForbidden();
     }
     public function test_admin_form_requires_csrf(): void {
-        $admin=User::factory()->create(['is_admin'=>true]);$user=$this->member();
+        $admin=User::factory()->create(['is_admin'=>true,'is_supervisor'=>true,'is_active'=>true]);$user=$this->member();
         $this->actingAs($admin);$this->app->instance('env','csrf-check');
         $this->putJson('https://localhost/admin/users/'.$user->id.'/sketchup-license',['is_active'=>true])->assertStatus(419);
     }

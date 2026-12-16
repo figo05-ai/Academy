@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { TEST_USERS, loginViaUi } from '../helpers/auth';
 import { api } from '../helpers/fixtures';
-import { queryDbSql } from '../helpers/db';
+import { cleanupRun, queryDbSql } from '../helpers/db';
 import { E2E_FRONTEND_ORIGIN } from '../helpers/env';
 
 const RUN_ID = `security-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
@@ -24,9 +24,25 @@ test.describe.serial('Authorization and session boundaries', () => {
     expect(login.status()).toBe(200);
     // BFF authentication intentionally keeps the token in an HttpOnly cookie;
     // no bearer token is ever exposed to this request context.
+
+    // Ensure the isolated E2E database always has an explicit synthetic
+    // unassigned course, independent of legacy course fixtures.
+    const created = await ctx.post('/api/v1/admin/courses', {
+      headers: { Origin: E2E_FRONTEND_ORIGIN, Accept: 'application/json' },
+      data: {
+        title: `Security Unassigned Course ${RUN_ID}`,
+        description: `Synthetic unassigned course ${RUN_ID}`,
+        price: 100,
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const createdBody = await created.json();
+    unassignedCourseUuid = createdBody?.data?.uuid || '';
+    expect(unassignedCourseUuid).toMatch(/^[0-9a-f-]{36}$/i);
   });
 
   test.afterAll(async () => {
+    cleanupRun(RUN_ID);
     if (courseAdminRequest) await courseAdminRequest.dispose();
   });
 
@@ -63,10 +79,7 @@ test.describe.serial('Authorization and session boundaries', () => {
     expect(Array.isArray(assignedList)).toBe(true);
     expect(assignedList.length).toBeGreaterThan(0);
     assignedCourseUuid = assignedList[0].uuid;
-
-    const all = queryDbSql('SELECT uuid FROM courses ORDER BY id');
-    unassignedCourseUuid = all.find((r) => r.uuid !== assignedCourseUuid)?.uuid || '';
-    expect(unassignedCourseUuid).toBeTruthy();
+    expect(assignedList.map((course: any) => course.uuid)).not.toContain(unassignedCourseUuid);
 
     const denied = await page.request.get(`/api/v1/admin/courses/${unassignedCourseUuid}`);
     expect(denied.status()).toBe(403);

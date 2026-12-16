@@ -17,7 +17,7 @@ class QueueManagementController extends Controller
     protected function authorizeSupervisor(): void
     {
         $user = auth()->user();
-        if (! $user || ! $user->isSupervisor()) {
+        if (! $user || ! $user->is_active || ! $user->is_admin || ! $user->isSupervisor()) {
             abort(403, 'هذا الإجراء مقتصر حصرياً على المشرف العام للمنصة.');
         }
     }

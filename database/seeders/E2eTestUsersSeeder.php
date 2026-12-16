@@ -42,88 +42,77 @@ class E2eTestUsersSeeder extends Seeder
 
         $password = Hash::make('password123');
 
-        $supervisor = User::updateOrCreate(
-            ['email' => 'test-admin@academy.test'],
-            [
-                'name' => 'Authorized Test Admin',
-                'password' => $password,
-                'is_admin' => true,
-                'is_supervisor' => true,
-                'can_manage_tools' => true,
-                'is_active' => true,
-                'email_verified_at' => now(),
-            ]
-        );
+        $upsertUser = function (string $email, array $attributes): User {
+            $user = User::firstOrNew(['email' => $email]);
+            $user->forceFill($attributes)->save();
 
-        $courseAdmin = User::updateOrCreate(
-            ['email' => 'test-course-admin@academy.test'],
-            [
-                'name' => 'Course Admin User',
-                'password' => $password,
-                'is_admin' => true,
-                'is_supervisor' => false,
-                'can_manage_tools' => true,
-                'is_active' => true,
-                'email_verified_at' => now(),
-            ]
-        );
+            return $user;
+        };
 
-        $student = User::updateOrCreate(
-            ['email' => 'test-student@academy.test'],
-            [
-                'name' => 'Authorized Test Student',
-                'password' => $password,
-                'is_admin' => false,
-                'is_supervisor' => false,
-                'can_manage_tools' => false,
-                'is_active' => true,
-                'email_verified_at' => now(),
-            ]
-        );
+        $supervisor = $upsertUser('test-admin@academy.test', [
+            'name' => 'Authorized Test Admin',
+            'password' => $password,
+            'is_admin' => true,
+            'is_supervisor' => true,
+            'can_manage_tools' => true,
+            'is_active' => true,
+            'email_verified_at' => now(),
+        ]);
+
+        $courseAdmin = $upsertUser('test-course-admin@academy.test', [
+            'name' => 'Course Admin User',
+            'password' => $password,
+            'is_admin' => true,
+            'is_supervisor' => false,
+            'can_manage_tools' => true,
+            'is_active' => true,
+            'email_verified_at' => now(),
+        ]);
+
+        $student = $upsertUser('test-student@academy.test', [
+            'name' => 'Authorized Test Student',
+            'password' => $password,
+            'is_admin' => false,
+            'is_supervisor' => false,
+            'can_manage_tools' => false,
+            'is_active' => true,
+            'email_verified_at' => now(),
+        ]);
 
         // Dedicated account for the connected student journey (see
         // e2e/student/full-journey.spec.ts). Kept separate from the shared
         // student fixture so profile/English-name state cannot leak between specs.
-        $journeyStudent = User::updateOrCreate(
-            ['email' => 'test-journey-student@academy.test'],
-            [
-                'name' => 'E2E Student Journey',
-                'password' => $password,
-                'is_admin' => false,
-                'is_supervisor' => false,
-                'can_manage_tools' => false,
-                'is_active' => true,
-                'email_verified_at' => now(),
-            ]
-        );
+        $journeyStudent = $upsertUser('test-journey-student@academy.test', [
+            'name' => 'E2E Student Journey',
+            'password' => $password,
+            'is_admin' => false,
+            'is_supervisor' => false,
+            'can_manage_tools' => false,
+            'is_active' => true,
+            'email_verified_at' => now(),
+        ]);
 
         // Phase 01 tool specs use their own named fixtures. They are seeded with
         // the same disposable-database guarantees as the rest of the suite.
-        $phase01Supervisor = User::updateOrCreate(
-            ['email' => 'phase01.supervisor@academy.test'],
-            [
-                'name' => 'Phase 01 Supervisor',
-                'password' => Hash::make('Secret123!'),
-                'is_admin' => true,
-                'is_supervisor' => true,
-                'can_manage_tools' => true,
-                'is_active' => true,
-                'email_verified_at' => now(),
-            ]
-        );
+        $phase01Supervisor = $upsertUser('phase01.supervisor@academy.test', [
+            'name' => 'Phase 01 Supervisor',
+            'password' => Hash::make('Secret123!'),
+            'is_admin' => true,
+            'is_supervisor' => true,
+            'can_manage_tools' => true,
+            'is_active' => true,
+            'email_verified_at' => now(),
+        ]);
 
-        $phase01Student = User::updateOrCreate(
-            ['email' => 'phase01.student@academy.test'],
-            [
-                'name' => 'Phase 01 Student',
-                'password' => $password,
-                'is_admin' => false,
-                'is_supervisor' => false,
-                'can_manage_tools' => false,
-                'is_active' => true,
-                'email_verified_at' => now(),
-            ]
-        );
+        $phase01Student = $upsertUser('phase01.student@academy.test', [
+            'name' => 'Phase 01 Student',
+            'password' => $password,
+            'is_admin' => false,
+            'is_supervisor' => false,
+            'can_manage_tools' => false,
+            'is_active' => true,
+            'email_verified_at' => now(),
+        ]);
 
         // The course admin must own exactly one course so the scoped-permission
         // tests can assert "assigned course allowed, unassigned course 403".

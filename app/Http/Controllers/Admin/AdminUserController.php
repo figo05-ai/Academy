@@ -52,8 +52,14 @@ class AdminUserController extends Controller
      */
     public function toggleStatus(User $user): JsonResponse
     {
+        $actor = auth()->user();
+        abort_unless($actor && $actor->is_active && $actor->is_admin && $actor->isSupervisor(), 403, 'هذه الصلاحية مقصورة على المشرف العام فقط (Global Supervisor).');
+
         $user->is_active = !$user->is_active;
         $user->save();
+        if (! $user->is_active) {
+            $user->tokens()->delete();
+        }
 
         return response()->json([
             'success' => 'تم تحديث حالة المستخدم بنجاح!',
@@ -134,6 +140,9 @@ class AdminUserController extends Controller
      */
     public function destroy(User $user): JsonResponse
     {
+        $actor = auth()->user();
+        abort_unless($actor && $actor->is_active && $actor->is_admin && $actor->isSupervisor(), 403, 'هذه الصلاحية مقصورة على المشرف العام فقط (Global Supervisor).');
+
         if (auth()->id() === $user->id) {
             return response()->json(['error' => 'لا يمكنك حذف حسابك الخاص.'], 403);
         }

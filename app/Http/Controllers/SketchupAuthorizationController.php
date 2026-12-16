@@ -16,10 +16,9 @@ class SketchupAuthorizationController extends Controller
      */
     private function code(Request $request): string
     {
-        $isLocal = app()->environment('local', 'testing')
-            || in_array($request->getHost(), ['localhost', '127.0.0.1', '::1', '10.0.2.2']);
-
-        abort_unless($request->isSecure() || $isLocal, 400);
+        // TLS is mandatory in production. Never trust a client-supplied Host
+        // header to downgrade the connection requirement.
+        abort_unless($request->isSecure() || ! app()->environment('production'), 400);
 
         $code = strtoupper(trim((string) ($request->input('code') ?? $request->query('code') ?? '')));
         abort_unless(preg_match('/\A[A-F0-9]{10}\z/', $code), 400);

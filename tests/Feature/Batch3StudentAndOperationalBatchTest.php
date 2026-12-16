@@ -113,7 +113,7 @@ class Batch3StudentAndOperationalBatchTest extends TestCase
         ]);
 
         // Lock English name
-        $this->student->update(['is_english_name_locked' => true]);
+        $this->student->forceFill(['is_english_name_locked' => true])->save();
 
         // Attempting to change locked English name fails with 422
         $resLocked = $this->putJson('/api/v1/auth/profile', [

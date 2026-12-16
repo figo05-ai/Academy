@@ -39,12 +39,19 @@ class AcademyApiController extends Controller
             'password' => 'required|string',
         ]);
 
-        $user = User::where('email', $credentials['email'])->first();
+        $user = User::whereRaw('LOWER(email) = ?', [strtolower(trim($credentials['email']))])->first();
 
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['البريد الإلكتروني أو كلمة المرور غير صحيحة.'],
             ]);
+        }
+
+        if (! $user->is_active) {
+            return response()->json([
+                'success' => false,
+                'message' => 'هذا الحساب معطل. يرجى التواصل مع إدارة الأكاديمية.',
+            ], 403);
         }
 
         $token = $this->createBrowserToken($user);
@@ -83,12 +90,14 @@ class AcademyApiController extends Controller
             'password.confirmed' => 'تأكيد كلمة المرور غير متطابق.',
         ]);
 
-        $user = User::create([
+        $user = User::forceCreate([
             'name' => trim($validated['name']),
             'email' => strtolower(trim($validated['email'])),
             'password' => Hash::make($validated['password']),
             'official_english_name' => ! empty($validated['official_english_name']) ? trim($validated['official_english_name']) : null,
             'is_admin' => false,
+            'is_supervisor' => false,
+            'can_manage_tools' => false,
             'is_active' => true,
         ]);
 
@@ -128,7 +137,7 @@ class AcademyApiController extends Controller
     {
         $expiresAt = now()->addMinutes((int) config('session.lifetime', 120));
 
-        return $user->createToken('academy-nextjs', ['*'], $expiresAt)->plainTextToken;
+        return $user->createToken('academy-nextjs', ['academy:web'], $expiresAt)->plainTextToken;
     }
 
     /**
@@ -255,8 +264,16 @@ class AcademyApiController extends Controller
         }
 
         $user = User::where('email', $record->email)->firstOrFail();
+        if (! $user->is_active) {
+            DB::table('password_reset_tokens')->where('email', $record->email)->delete();
+            throw ValidationException::withMessages([
+                'email' => ['هذا الحساب معطل. يرجى التواصل مع إدارة الأكاديمية.'],
+            ]);
+        }
+
         $user->password = Hash::make($validated['password']);
         $user->save();
+        $user->tokens()->delete();
 
         DB::table('password_reset_tokens')->where('email', $record->email)->delete();
 

@@ -40,7 +40,16 @@ class UserService
 
     public function createUser(array $data)
     {
-        return User::create($data);
+        return User::forceCreate([
+            'name' => trim((string) ($data['name'] ?? '')),
+            'email' => strtolower(trim((string) ($data['email'] ?? ''))),
+            'password' => $data['password'],
+            'official_english_name' => ! empty($data['official_english_name']) ? trim((string) $data['official_english_name']) : null,
+            'is_admin' => false,
+            'is_supervisor' => false,
+            'can_manage_tools' => false,
+            'is_active' => true,
+        ]);
     }
 
     public function Login(array $data)

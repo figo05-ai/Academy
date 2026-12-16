@@ -9,6 +9,8 @@ use App\Http\Controllers\MaxtreeDownloadController;
 use App\Http\Controllers\SketchupAuthorizationController;
 use App\Http\Controllers\SketchupDownloadController;
 use App\Http\Middleware\AdminMiddleware;
+use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\SupervisorMiddleware;
 use App\Models\User;
 use App\Services\Routing\LegacyRedirectService;
 use Illuminate\Http\Request;
@@ -213,7 +215,7 @@ Route::get('/maktabat/download', [AutocadDownloadController::class, 'download'])
 Route::get('/sketchup/download', [SketchupDownloadController::class, 'download'])->name('sketchup.download');
 
 // CAD Device Code Authorization (Browser OAuth-like flow)
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', EnsureUserIsActive::class])->group(function () {
     Route::get('/sketchup/authorize', [SketchupAuthorizationController::class, 'show'])->name('sketchup.authorize');
     Route::post('/sketchup/authorize', [SketchupAuthorizationController::class, 'approve'])->middleware('throttle:10,1')->name('sketchup.approve');
     Route::post('/sketchup/reject', [SketchupAuthorizationController::class, 'reject'])->name('sketchup.reject');
@@ -230,13 +232,15 @@ Route::middleware(['auth', AdminMiddleware::class])->group(function () {
     Route::get('/admin/users', fn () => redirect()->away(LegacyRedirectService::frontendUrl('admin/academy/users')))->name('admin.users.index');
     Route::get('/admin/users/{user}/sketchup-license/edit', fn () => redirect()->away(LegacyRedirectService::frontendUrl('admin/academy/users')))->name('admin.users.sketchup.edit');
 
-    // Preserved CAD/BIM JSON License Endpoints for existing CAD integrations & tests
-    Route::get('/admin/users/{user}/sketchup-license', [AdminSketchupLicenseController::class, 'getSketchupLicense'])->name('admin.users.sketchup.get');
-    Route::put('/admin/users/{user}/sketchup-license', [AdminSketchupLicenseController::class, 'updateSketchupLicense'])->name('admin.users.sketchup.update');
-    Route::get('/admin/users/{user}/autocad-license', [AdminAutocadLicenseController::class, 'getAutocadLicense'])->name('admin.users.autocad.get');
-    Route::put('/admin/users/{user}/autocad-license', [AdminAutocadLicenseController::class, 'updateAutocadLicense'])->name('admin.users.autocad.update');
-    Route::get('/admin/users/{user}/maxtree-license', [AdminUserController::class, 'getMaxtreeLicense'])->name('admin.users.maxtree.get');
-    Route::put('/admin/users/{user}/maxtree-license', [AdminUserController::class, 'updateMaxtreeLicense'])->name('admin.users.maxtree.update');
+    // Preserved CAD/BIM JSON License Endpoints (Global Supervisor only)
+    Route::middleware(SupervisorMiddleware::class)->group(function () {
+        Route::get('/admin/users/{user}/sketchup-license', [AdminSketchupLicenseController::class, 'getSketchupLicense'])->name('admin.users.sketchup.get');
+        Route::put('/admin/users/{user}/sketchup-license', [AdminSketchupLicenseController::class, 'updateSketchupLicense'])->name('admin.users.sketchup.update');
+        Route::get('/admin/users/{user}/autocad-license', [AdminAutocadLicenseController::class, 'getAutocadLicense'])->name('admin.users.autocad.get');
+        Route::put('/admin/users/{user}/autocad-license', [AdminAutocadLicenseController::class, 'updateAutocadLicense'])->name('admin.users.autocad.update');
+        Route::get('/admin/users/{user}/maxtree-license', [AdminUserController::class, 'getMaxtreeLicense'])->name('admin.users.maxtree.get');
+        Route::put('/admin/users/{user}/maxtree-license', [AdminUserController::class, 'updateMaxtreeLicense'])->name('admin.users.maxtree.update');
+    });
 });
 
 Route::fallback(function (Request $request) {

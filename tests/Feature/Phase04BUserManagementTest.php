@@ -118,7 +118,7 @@ class Phase04BUserManagementTest extends TestCase
         $this->assertEquals($this->student->uuid, $resCad->json('users.0.uuid'));
 
         // Filter by inactive status
-        $this->student->update(['is_active' => false]);
+        $this->student->forceFill(['is_active' => false])->save();
         $resInactive = $this->actingAs($this->supervisor)->getJson('/api/v1/admin/users?status=inactive');
         $resInactive->assertOk();
         $this->assertEquals(1, $resInactive->json('meta.total'));

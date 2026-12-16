@@ -1,7 +1,15 @@
 import { test, expect } from '@playwright/test';
 import { TEST_USERS, loginViaUi, logoutViaUi } from '../helpers/auth';
+import { cleanupRun } from '../helpers/db';
+
+const RUN_ID = `security-spec-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
+const ORIGIN = 'http://localhost:3000';
 
 test.describe('Security & Access Control E2E', () => {
+  test.afterAll(() => {
+    cleanupRun(RUN_ID);
+  });
+
   test.beforeEach(async ({ context }) => {
     await context.clearCookies();
   });
@@ -38,13 +46,28 @@ test.describe('Security & Access Control E2E', () => {
   });
 
   test('Course Admin should be forbidden (403) from accessing unassigned course details', async ({ page }) => {
+    const supervisorLogin = await page.request.post('/api/auth/login', {
+      data: { email: TEST_USERS.supervisor.email, password: TEST_USERS.supervisor.password },
+      headers: { Origin: ORIGIN, Accept: 'application/json' },
+    });
+    expect(supervisorLogin.status()).toBe(200);
+
+    const created = await page.request.post('/api/v1/admin/courses', {
+      data: {
+        title: `Security Unassigned Course ${RUN_ID}`,
+        description: `Synthetic unassigned course ${RUN_ID}`,
+        price: 100,
+      },
+      headers: { Origin: ORIGIN, Accept: 'application/json' },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const unassignedCourseUuid = (await created.json())?.data?.uuid;
+    expect(unassignedCourseUuid).toMatch(/^[0-9a-f-]{36}$/i);
+
     await loginViaUi(page, TEST_USERS.courseAdmin.email, TEST_USERS.courseAdmin.password);
-    
-    // Course 2 (UUID: 02d3e8e4-06ec-4b7f-9a4d-bac2e907b302) is unassigned to Course Admin
-    const unassignedCourseUuid = '02d3e8e4-06ec-4b7f-9a4d-bac2e907b302';
     const response = await page.request.get(`/api/v1/admin/courses/${unassignedCourseUuid}`, {
       headers: {
-        'Origin': 'http://localhost:3000',
+        'Origin': ORIGIN,
       },
     });
 

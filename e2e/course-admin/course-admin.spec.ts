@@ -1,8 +1,42 @@
 import { test, expect } from '@playwright/test';
 import { TEST_USERS, loginViaUi } from '../helpers/auth';
-import { scalar } from '../helpers/db';
+import { cleanupRun, scalar } from '../helpers/db';
+import { E2E_FRONTEND_ORIGIN } from '../helpers/env';
+
+const RUN_ID = `course-admin-spec-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
 
 test.describe('Course Admin Role & Permissions E2E', () => {
+  let unassignedCourseUuid = '';
+  let supervisorContext: import('@playwright/test').APIRequestContext | null = null;
+
+  test.beforeAll(async ({ playwright }) => {
+    supervisorContext = await playwright.request.newContext({
+      baseURL: process.env.BASE_URL || 'http://localhost:3000',
+    });
+    const login = await supervisorContext.post('/api/auth/login', {
+      data: { email: TEST_USERS.supervisor.email, password: TEST_USERS.supervisor.password },
+      headers: { Origin: E2E_FRONTEND_ORIGIN, Accept: 'application/json' },
+    });
+    expect(login.status()).toBe(200);
+
+    const created = await supervisorContext.post('/api/v1/admin/courses', {
+      data: {
+        title: `Course Admin Unassigned Fixture ${RUN_ID}`,
+        description: `Synthetic unassigned course ${RUN_ID}`,
+        price: 100,
+      },
+      headers: { Origin: E2E_FRONTEND_ORIGIN, Accept: 'application/json' },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    unassignedCourseUuid = (await created.json())?.data?.uuid || '';
+    expect(unassignedCourseUuid).toMatch(/^[0-9a-f-]{36}$/i);
+  });
+
+  test.afterAll(async () => {
+    cleanupRun(RUN_ID);
+    if (supervisorContext) await supervisorContext.dispose();
+  });
+
   test.beforeEach(async ({ context }) => {
     await context.clearCookies();
   });
@@ -32,10 +66,8 @@ test.describe('Course Admin Role & Permissions E2E', () => {
   test('Course Admin should be forbidden from unassigned course management', async ({ page }) => {
     await loginViaUi(page, TEST_USERS.courseAdmin.email, TEST_USERS.courseAdmin.password);
 
-    // Unassigned Course 2 (UUID: 02d3e8e4-06ec-4b7f-9a4d-bac2e907b302)
-    const unassignedCourseUuid = '02d3e8e4-06ec-4b7f-9a4d-bac2e907b302';
     const response = await page.request.get(`/api/v1/admin/courses/${unassignedCourseUuid}`, {
-      headers: { 'Origin': 'http://localhost:3000' },
+      headers: { 'Origin': E2E_FRONTEND_ORIGIN },
     });
 
     expect(response.status()).toBe(403);

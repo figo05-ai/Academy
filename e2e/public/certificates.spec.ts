@@ -22,6 +22,14 @@ const fillCertificateNumber = async (page: import('@playwright/test').Page, valu
   const form = page.locator('main form').filter({ visible: true }).first();
   await expect(form).toBeVisible({ timeout: 15000 });
 
+  // Wait for React hydration so the form submit handler is attached.
+  await page.waitForFunction(() => {
+    const candidate = Array.from(document.querySelectorAll('main form')).find((node) =>
+      node.querySelector('button[type="submit"]')
+    );
+    return Boolean(candidate && Object.keys(candidate).some((key) => key.startsWith('__reactProps')));
+  });
+
   const input = form.locator('input').first();
   // The input is server-rendered and becomes controlled after hydration; retry
   // until our value survives the hydration pass instead of racing it.
@@ -40,9 +48,18 @@ const activeCertificateUuid = () => {
 };
 
 test.describe('Certificates: guest and public verification', () => {
-  test('guest has no certificates section and cannot open the claim page', async ({ page }) => {
+  test('guest can verify publicly, has no claim entry, and cannot open the claim page', async ({
+    page,
+  }, testInfo) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('header').getByText('الشهادات', { exact: true })).toHaveCount(0);
+    // Public certificate verification stays available, but the student-only
+    // claim entry must not be rendered for guests.
+    if (testInfo.project.name === 'chromium-desktop') {
+      await expect(
+        page.locator('header').getByText('الشهادات', { exact: true }).first()
+      ).toBeVisible();
+    }
+    await expect(page.locator('header a[href="/certificates/claim"]')).toHaveCount(0);
 
     await page.goto('/certificates/claim', { waitUntil: 'domcontentloaded' });
     await page.waitForURL(/\/signin/, { timeout: 15000 });

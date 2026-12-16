@@ -1225,7 +1225,7 @@ class V1DatabaseFoundationTest extends TestCase
      */
     public function test_public_routes_resolve_by_uuid_only_and_cad_retains_numeric_routing(): void
     {
-        $admin = User::factory()->create(['is_admin' => true]);
+        $admin = User::factory()->create(['is_admin' => true, 'is_supervisor' => true]);
         $user = User::factory()->create();
         $course = Course::create(['title' => 'Course Test Title', 'price' => 100]);
 

@@ -358,7 +358,12 @@ class RoundService
         // A user with a scoped assignment is explicitly a Course Admin, never a
         // global supervisor by virtue of having no assignment.
         if ($targetAdmin->is_supervisor) {
-            $targetAdmin->update(['is_supervisor' => false]);
+            $targetAdmin->setPrivilegeFlags(
+                (bool) $targetAdmin->is_admin,
+                false,
+                (bool) $targetAdmin->can_manage_tools,
+                (bool) $targetAdmin->is_active
+            );
         }
 
         AuditLog::record($actor, 'course_admin_assigned', $assignment, null, [

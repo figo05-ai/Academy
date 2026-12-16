@@ -92,12 +92,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    // Rehydrate the cached profile only after mount, then always do a background
-    // server check to keep the cache fresh and to handle expired sessions.
+    // Rehydrate cached display data only after mount, but never treat it as
+    // proof of authentication/authorization. Keep loading=true until the
+    // authoritative /api/auth/me response arrives so a tampered sessionStorage
+    // cache cannot briefly render protected or admin UI.
     const cached = readCache();
     if (cached) {
       setUser(cached);
-      setLoading(false);
     }
     refreshUser();
     // eslint-disable-next-line react-hooks/exhaustive-deps

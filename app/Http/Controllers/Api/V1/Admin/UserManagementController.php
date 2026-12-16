@@ -20,7 +20,7 @@ class UserManagementController extends Controller
     private function authorizeSupervisor(Request $request): void
     {
         $user = $request->user();
-        if (! $user || ! $user->is_admin || ! $user->isSupervisor()) {
+        if (! $user || ! $user->is_active || ! $user->is_admin || ! $user->isSupervisor()) {
             abort(403, 'هذه الصلاحية مقصورة على المشرف العام فقط (Global Supervisor).');
         }
     }
@@ -63,9 +63,9 @@ class UserManagementController extends Controller
         if ($role === 'student') {
             $query->where('is_admin', false);
         } elseif ($role === 'course_admin') {
-            $query->where('is_admin', true)->whereHas('adminCourseAssignments');
+            $query->where('is_admin', true)->where('is_supervisor', false);
         } elseif ($role === 'supervisor') {
-            $query->where('is_admin', true)->whereDoesntHave('adminCourseAssignments');
+            $query->where('is_admin', true)->where('is_supervisor', true);
         } elseif ($role === 'admin') {
             $query->where('is_admin', true);
         }
@@ -92,8 +92,8 @@ class UserManagementController extends Controller
         $stats = [
             'total' => User::count(),
             'students' => User::where('is_admin', false)->count(),
-            'course_admins' => User::where('is_admin', true)->whereHas('adminCourseAssignments')->count(),
-            'supervisors' => User::where('is_admin', true)->whereDoesntHave('adminCourseAssignments')->count(),
+            'course_admins' => User::where('is_admin', true)->where('is_supervisor', false)->count(),
+            'supervisors' => User::where('is_admin', true)->where('is_supervisor', true)->count(),
             'active' => User::where('is_active', true)->count(),
             'inactive' => User::where('is_active', false)->count(),
         ];
@@ -170,44 +170,53 @@ class UserManagementController extends Controller
             'is_active' => 'sometimes|boolean',
         ]);
 
+        $newIsAdmin = array_key_exists('is_admin', $validated) ? (bool) $validated['is_admin'] : (bool) $user->is_admin;
+        $newIsSupervisor = array_key_exists('is_supervisor', $validated) ? (bool) $validated['is_supervisor'] : (bool) $user->is_supervisor;
+        $newCanManageTools = array_key_exists('can_manage_tools', $validated) ? (bool) $validated['can_manage_tools'] : (bool) $user->can_manage_tools;
+        $newIsActive = array_key_exists('is_active', $validated) ? (bool) $validated['is_active'] : (bool) $user->is_active;
+
+        if (! $newIsAdmin) {
+            $newIsSupervisor = false;
+            $newCanManageTools = false;
+        }
+
         if ($actor->id === $user->id) {
-            if (array_key_exists('is_admin', $validated) && ! $validated['is_admin']) {
+            if (! $newIsAdmin) {
                 return response()->json(['message' => 'لا يمكنك إزالة صلاحية الإدارة عن حسابك الشخصي.'], 422);
             }
-            if (array_key_exists('is_active', $validated) && ! $validated['is_active']) {
+            if (! $newIsActive) {
                 return response()->json(['message' => 'لا يمكنك تعطيل حسابك الشخصي.'], 422);
             }
         }
 
-        // Prevent demoting or deactivating the last remaining active Global Supervisor
-        if ($user->isSupervisor()) {
-            $demoting = array_key_exists('is_admin', $validated) && ! $validated['is_admin'];
-            $deactivating = array_key_exists('is_active', $validated) && ! $validated['is_active'];
+        // Prevent removing or deactivating the last remaining active Global Supervisor
+        $wasActiveSupervisor = (bool) $user->is_admin && (bool) $user->is_supervisor && (bool) $user->is_active;
+        $willRemainActiveSupervisor = $newIsAdmin && $newIsSupervisor && $newIsActive;
+        if ($wasActiveSupervisor && ! $willRemainActiveSupervisor) {
+            $otherActiveSupervisors = User::where('is_admin', true)
+                ->where('is_supervisor', true)
+                ->where('is_active', true)
+                ->where('id', '!=', $user->id)
+                ->count();
 
-            if ($demoting || $deactivating) {
-                $otherActiveSupervisors = User::where('is_admin', true)
-                    ->where('is_active', true)
-                    ->whereDoesntHave('adminCourseAssignments')
-                    ->where('id', '!=', $user->id)
-                    ->count();
-
-                if ($otherActiveSupervisors === 0) {
-                    return response()->json([
-                        'message' => 'لا يمكن تجريد أو تعطيل المشرف العام الأخير النشط في النظام، حفاظاً على استمرارية العمليات الإدارية.',
-                    ], 422);
-                }
+            if ($otherActiveSupervisors === 0) {
+                return response()->json([
+                    'message' => 'لا يمكن تجريد أو تعطيل المشرف العام الأخير النشط في النظام، حفاظاً على استمرارية العمليات الإدارية.',
+                ], 422);
             }
         }
 
         $oldValues = $user->only(['name', 'email', 'official_english_name', 'is_admin', 'is_supervisor', 'can_manage_tools', 'is_active']);
-        if (array_key_exists('is_admin', $validated) && ! $validated['is_admin']) {
-            $validated['is_supervisor'] = false;
-        }
-        $user->update($validated);
+        $user->fill(\Illuminate\Support\Arr::only($validated, ['name', 'email', 'official_english_name']));
+        $user->setPrivilegeFlags($newIsAdmin, $newIsSupervisor, $newCanManageTools, $newIsActive);
 
         // If demoted from admin, remove course admin assignments cleanly
-        if (array_key_exists('is_admin', $validated) && ! $validated['is_admin']) {
+        if (! $newIsAdmin) {
             $user->adminCourseAssignments()->delete();
+        }
+
+        if (! $newIsActive) {
+            $user->tokens()->delete();
         }
 
         AuditLog::record($actor, 'user_updated', $user, $oldValues, $user->fresh()->only(array_keys($oldValues)));
@@ -232,8 +241,8 @@ class UserManagementController extends Controller
 
         if ($user->isSupervisor() && $user->is_active) {
             $otherActiveSupervisors = User::where('is_admin', true)
+                ->where('is_supervisor', true)
                 ->where('is_active', true)
-                ->whereDoesntHave('adminCourseAssignments')
                 ->where('id', '!=', $user->id)
                 ->count();
 
@@ -247,6 +256,9 @@ class UserManagementController extends Controller
         $oldStatus = (bool) $user->is_active;
         $user->is_active = ! $oldStatus;
         $user->save();
+        if (! $user->is_active) {
+            $user->tokens()->delete();
+        }
 
         AuditLog::record($actor, 'user_status_toggled', $user, ['is_active' => $oldStatus], ['is_active' => (bool) $user->is_active]);
 
@@ -386,7 +398,7 @@ class UserManagementController extends Controller
 
     private function formatUserSummary(User $u): array
     {
-        $isSupervisor = (bool) $u->is_admin && $u->assignedCourses->isEmpty();
+        $isSupervisor = $u->isSupervisor();
 
         return [
             'uuid' => $u->uuid,

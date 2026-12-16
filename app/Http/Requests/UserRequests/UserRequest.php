@@ -13,7 +13,9 @@ class UserRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return true;
+        $user = auth()->user();
+
+        return (bool) ($user && $user->is_active && $user->is_admin && $user->isSupervisor());
     }
 
     /**

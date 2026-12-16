@@ -9,7 +9,9 @@ class UpdateUserDetailRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return auth()->check() && auth()->user()->is_admin;
+        $user = auth()->user();
+
+        return (bool) ($user && $user->is_active && $user->is_admin && $user->isSupervisor());
     }
 
     public function rules(): array

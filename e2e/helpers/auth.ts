@@ -33,6 +33,11 @@ export async function loginViaUi(
   await page.context().clearCookies();
   await page.goto('/signin', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('input[type="email"]');
+  // Wait for React hydration so the submit handler is attached before clicking.
+  await page.waitForFunction(() => {
+    const form = document.querySelector('form.signin-form');
+    return Boolean(form && Object.keys(form).some((key) => key.startsWith('__reactProps')));
+  });
   await page.fill('input[type="email"]', email);
   await page.fill('input[type="password"]', password);
   await page.click('button[type="submit"]');
@@ -43,6 +48,13 @@ export async function loginViaUi(
   if (expectedPath && !page.url().includes(expectedPath)) {
     await page.goto(expectedPath, { waitUntil: 'domcontentloaded' });
   }
+  // Wait for client navigation and hydration before the test interacts with
+  // page-specific controls.
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.waitForFunction(() => {
+    const root = document.querySelector('main');
+    return Boolean(root && Object.keys(root).some((key) => key.startsWith('__reactProps')));
+  }).catch(() => {});
 }
 
 /**

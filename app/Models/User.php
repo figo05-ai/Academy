@@ -14,6 +14,9 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\Traits\HasRoles;
 
 /**
  * @property int $id
@@ -34,21 +37,82 @@ use Laravel\Sanctum\HasApiTokens;
     'name',
     'email',
     'password',
-    'is_admin',
-    'is_supervisor',
-    'can_manage_tools',
-    'is_active',
     'google_id',
     'official_english_name',
-    'is_english_name_locked',
-    'english_name_locked_at',
-    'english_name_locked_by_admin_id',
 ])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable, HasPublicUuid;
+    use HasApiTokens, HasFactory, HasRoles, Notifiable, HasPublicUuid;
+
+    public const ROLE_STUDENT = 'student';
+    public const ROLE_COURSE_ADMIN = 'course_admin';
+    public const ROLE_SUPERVISOR = 'supervisor';
+
+    public const PERMISSION_MANAGE_TOOLS = 'manage_tools';
+    public const PERMISSION_MANAGE_USERS = 'manage_users';
+    public const PERMISSION_MANAGE_LICENSING = 'manage_licensing';
+    public const PERMISSION_MANAGE_COURSES = 'manage_courses';
+
+    protected static function booted(): void
+    {
+        static::saved(function (User $user): void {
+            if (
+                $user->wasRecentlyCreated
+                || $user->wasChanged(['is_admin', 'is_supervisor', 'can_manage_tools'])
+            ) {
+                $user->syncAuthorizationRoles();
+            }
+        });
+    }
+
+    /**
+     * Keep the Spatie role/permission mirror in sync with the authoritative
+     * boolean columns. Only trusted server-side paths may change those columns.
+     */
+    public function syncAuthorizationRoles(): void
+    {
+        $guard = 'web';
+
+        $roleName = match (true) {
+            ! $this->is_admin => self::ROLE_STUDENT,
+            (bool) $this->is_supervisor => self::ROLE_SUPERVISOR,
+            default => self::ROLE_COURSE_ADMIN,
+        };
+
+        $role = Role::findOrCreate($roleName, $guard);
+        $this->syncRoles([$role]);
+
+        $manageTools = Permission::findOrCreate(self::PERMISSION_MANAGE_TOOLS, $guard);
+        if ($roleName === self::ROLE_SUPERVISOR) {
+            $role->givePermissionTo($manageTools);
+        }
+
+        if ($this->is_admin && ! $this->is_supervisor && (bool) $this->can_manage_tools) {
+            $this->givePermissionTo($manageTools);
+        } else {
+            $this->revokePermissionTo($manageTools);
+        }
+    }
+
+    /**
+     * Apply role/status changes explicitly from authorized server-side code.
+     * Privilege columns are never mass assignable from request data.
+     */
+    public function setPrivilegeFlags(
+        bool $isAdmin,
+        bool $isSupervisor,
+        bool $canManageTools,
+        bool $isActive
+    ): void {
+        $this->forceFill([
+            'is_admin' => $isAdmin,
+            'is_supervisor' => $isAdmin && $isSupervisor,
+            'can_manage_tools' => $isAdmin && $canManageTools,
+            'is_active' => $isActive,
+        ])->save();
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -212,11 +276,11 @@ class User extends Authenticatable
      */
     public function lockOfficialEnglishName(string $englishName): void
     {
-        $this->update([
+        $this->forceFill([
             'official_english_name' => trim($englishName),
             'is_english_name_locked' => true,
             'english_name_locked_at' => now(),
-        ]);
+        ])->save();
     }
 
     /**
@@ -230,12 +294,12 @@ class User extends Authenticatable
 
         $oldName = $this->official_english_name;
 
-        $this->update([
+        $this->forceFill([
             'official_english_name' => trim($englishName),
             'is_english_name_locked' => true,
             'english_name_locked_at' => now(),
             'english_name_locked_by_admin_id' => $supervisor->id,
-        ]);
+        ])->save();
 
         // Sync non-historical certificates with updated student English name
         $this->certificates()->where('is_historical', false)->update([

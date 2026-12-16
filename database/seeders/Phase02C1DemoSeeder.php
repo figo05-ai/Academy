@@ -27,37 +27,52 @@ class Phase02C1DemoSeeder extends Seeder
             'landscape_link' => 'https://academy.test/landscape',
         ]);
 
+        $upsertDemoUser = function (string $email, array $attributes): User {
+            $user = User::firstOrNew(['email' => $email]);
+            $user->forceFill($attributes)->save();
+
+            return $user;
+        };
+
         // 2. Supervisor Admin
-        $supervisor = User::updateOrCreate(['email' => 'admin@academy.com'], [
+        $supervisor = $upsertDemoUser('admin@academy.com', [
             'name' => 'م. إسلام الشاعر (المشرف العام)',
             'password' => Hash::make('password123'),
             'is_admin' => true,
+            'is_supervisor' => true,
+            'can_manage_tools' => true,
             'is_active' => true,
         ]);
 
         // 3. Course Admin
-        $courseAdmin = User::updateOrCreate(['email' => 'courseadmin@academy.com'], [
+        $courseAdmin = $upsertDemoUser('courseadmin@academy.com', [
             'name' => 'م. أحمد سليم (مدير كورس)',
             'password' => Hash::make('password123'),
             'is_admin' => true,
+            'is_supervisor' => false,
+            'can_manage_tools' => false,
             'is_active' => true,
         ]);
 
         // 4. Student
-        $student = User::updateOrCreate(['email' => 'student@academy.com'], [
+        $student = $upsertDemoUser('student@academy.com', [
             'name' => 'سارة محمود (طالبة متدربة)',
             'password' => Hash::make('password123'),
             'is_admin' => false,
+            'is_supervisor' => false,
+            'can_manage_tools' => false,
             'is_active' => true,
         ]);
 
         // Additional dummy students for enrollment rosters
         $studentsList = [];
         for ($i = 1; $i <= 8; $i++) {
-            $studentsList[] = User::updateOrCreate(['email' => "student{$i}@academy.com"], [
+            $studentsList[] = $upsertDemoUser("student{$i}@academy.com", [
                 'name' => "متدرب تجريبي #{$i}",
                 'password' => Hash::make('password123'),
                 'is_admin' => false,
+                'is_supervisor' => false,
+                'can_manage_tools' => false,
                 'is_active' => true,
             ]);
         }

@@ -100,7 +100,7 @@ Route::get('v1/tools/{slug}/versions/{version}/download', [\App\Http\Controllers
 Route::prefix('v1/invitations')->group(function () {
     Route::get('/{token}', [\App\Http\Controllers\Api\V1\Student\InvitationController::class, 'show'])->name('api.v1.invitations.show');
     Route::post('/{token}/enroll', [\App\Http\Controllers\Api\V1\Student\InvitationController::class, 'enroll'])
-        ->middleware('auth:sanctum,web')
+        ->middleware(['auth:sanctum,web', \App\Http\Middleware\EnsureUserIsActive::class])
         ->name('api.v1.invitations.enroll');
 });
 
@@ -198,7 +198,7 @@ Route::prefix('v1/admin')->middleware(['auth:sanctum,web', \App\Http\Middleware\
 });
 
 // Student Protected Routes
-Route::prefix('v1')->middleware('auth:sanctum,web')->group(function () {
+Route::prefix('v1')->middleware(['auth:sanctum,web', \App\Http\Middleware\EnsureUserIsActive::class])->group(function () {
     Route::get('/rounds/{round}/project', [\App\Http\Controllers\Api\V1\Student\ProjectSubmissionController::class, 'showByRound'])->name('api.v1.student.projects.show_by_round');
     Route::post('/rounds/{round}/projects', [\App\Http\Controllers\Api\V1\Student\ProjectSubmissionController::class, 'store'])->name('api.v1.student.projects.store');
     Route::get('/submissions/{submission}', [\App\Http\Controllers\Api\V1\Student\ProjectSubmissionController::class, 'show'])->name('api.v1.student.submissions.show');
@@ -313,7 +313,7 @@ Route::post('v1/auth/reset-password', [\App\Http\Controllers\Api\V1\AcademyApiCo
     ->middleware('throttle:5,1')
     ->name('api.v1.auth.reset_password');
 
-Route::middleware('auth:sanctum,web')->group(function () {
+Route::middleware(['auth:sanctum,web', \App\Http\Middleware\EnsureUserIsActive::class])->group(function () {
     Route::get('v1/auth/me', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'me'])->name('api.v1.auth.me');
     Route::put('v1/auth/profile', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'updateProfile'])->name('api.v1.auth.profile.update');
     Route::post('v1/auth/logout', [\App\Http\Controllers\Api\V1\AcademyApiController::class, 'logout'])->name('api.v1.auth.logout');
