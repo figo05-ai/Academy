@@ -114,7 +114,9 @@ class CertificateDownloadService
             ]);
         }
 
-        // Find active download grant (perpetual or unexpired, unused)
+        // Find the earliest active download grant (perpetual or unexpired, unused).
+        // Deterministic FIFO selection prevents same-second timestamp ties from
+        // picking a newer admin-reopened grant instead of the initial entitlement.
         $now = now();
         $grant = $certificate->downloadGrants()
             ->where('user_id', $student->id)
@@ -123,7 +125,7 @@ class CertificateDownloadService
                 $query->where('is_perpetual', true)
                     ->orWhere('expires_at', '>', $now);
             })
-            ->latest()
+            ->oldest('id')
             ->first();
 
         if (! $grant) {
