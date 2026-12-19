@@ -5,7 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { navigationItems, type NavItem } from "@/data/navigation";
-import { ACADEMY_SOCIAL_LINKS } from "@/data/social";
+import { ACADEMY_SOCIAL_LINKS, socialLinkRel } from "@/data/social";
 import { useAuth } from "@/lib/auth-context";
 import { useToolsNav } from "@/lib/tools-nav-context";
 import { filterNavigationItems } from "@/lib/navigation-access";
@@ -433,7 +433,7 @@ export default function Header() {
                   key={item.id}
                   href={item.url}
                   target="_blank"
-                  rel="noopener noreferrer"
+                  rel={socialLinkRel(item)}
                   aria-label={item.ariaLabel}
                   title={item.name}
                   className="d-inline-flex align-items-center justify-content-center"

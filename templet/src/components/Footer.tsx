@@ -1,6 +1,11 @@
 import Link from "next/link";
 import Image from "next/image";
-import { footerCompanyInfo, footerNavGroups, ACADEMY_SOCIAL_LINKS } from "@/data/footer";
+import {
+  footerCompanyInfo,
+  footerNavGroups,
+  ACADEMY_SOCIAL_LINKS,
+  socialLinkRel,
+} from "@/data/footer";
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
@@ -67,7 +72,7 @@ export default function Footer() {
                         key={item.id}
                         href={item.url}
                         target="_blank"
-                        rel="noopener noreferrer"
+                        rel={socialLinkRel(item)}
                         className={`footer_social_icon_btn social_btn_${item.id}`}
                         aria-label={item.ariaLabel}
                         title={item.name}

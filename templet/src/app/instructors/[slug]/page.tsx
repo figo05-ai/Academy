@@ -5,11 +5,14 @@ import Footer from "@/components/Footer";
 import InstructorBackButton from "@/components/instructors/InstructorBackButton";
 import InstructorProfileHero from "@/components/instructors/InstructorProfileHero";
 import InstructorCoursesList from "@/components/instructors/InstructorCoursesList";
+import JsonLd from "@/components/seo/JsonLd";
 import {
   getAllInstructorSlugs,
   getInstructorBySlug,
   getCoursesForInstructor,
 } from "@/data/instructors";
+import { createPageMetadata } from "@/lib/seo";
+import { buildProfilePageSchema } from "@/lib/structured-data";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -24,36 +27,30 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const instructor = getInstructorBySlug(slug);
 
   if (!instructor) {
-    return {
-      title: "المحاضر غير موجود — المكتب الفني لأعمال اللآندسكيب",
+    return createPageMetadata({
+      title: "المحاضر غير موجود",
       description: "الصفحة المطلوبة غير موجودة في منصة المكتب الفني لأعمال اللآندسكيب.",
-    };
+      noIndex: true,
+    });
   }
 
-  return {
-    title: `${instructor.name} | ${instructor.role} — المكتب الفني لأعمال اللآندسكيب`,
-    description: instructor.bio,
-    openGraph: {
-      title: `${instructor.name} | ${instructor.role} — المكتب الفني لأعمال اللآندسكيب`,
-      description: instructor.bio,
-      type: "profile",
-      locale: "ar_EG",
-      images: [
-        {
-          url: instructor.image,
-          width: 500,
-          height: 500,
-          alt: instructor.name,
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: `${instructor.name} | ${instructor.role}`,
-      description: instructor.bio,
-      images: [instructor.image],
-    },
-  };
+  return createPageMetadata({
+    title: `${instructor.name} — ${instructor.role}`,
+    description: `${instructor.name} (${instructor.englishName}) — ${instructor.role}. ${instructor.bio}`,
+    path: `/instructors/${instructor.slug}`,
+    image: instructor.image,
+    imageAlt: `${instructor.name} — ${instructor.englishName}`,
+    type: "profile",
+    keywords: [
+      instructor.name,
+      instructor.englishName,
+      instructor.role,
+      instructor.catalogRole,
+      instructor.specialization,
+      "المكتب الفني لأعمال اللآندسكيب",
+      "Landscape Technical Office",
+    ],
+  });
 }
 
 export default async function InstructorProfilePage({ params }: PageProps) {
@@ -67,32 +64,35 @@ export default async function InstructorProfilePage({ params }: PageProps) {
   const courses = getCoursesForInstructor(slug);
 
   return (
-    <main className="main-wrapper instructor-profile-page-wrapper" dir="rtl">
-      {/* Shared Morphing Header */}
-      <Header />
+    <>
+      <JsonLd data={buildProfilePageSchema(instructor)} />
+      <main className="main-wrapper instructor-profile-page-wrapper" dir="rtl">
+        {/* Shared Morphing Header */}
+        <Header />
 
-      {/* Main Profile Content */}
-      <div className="instructor-profile-main-content">
-        <div className="container">
-          {/* Back Navigation Bar */}
-          <InstructorBackButton />
+        {/* Main Profile Content */}
+        <div className="instructor-profile-main-content">
+          <div className="container">
+            {/* Back Navigation Bar */}
+            <InstructorBackButton />
+          </div>
+
+          {/* Profile Intro & Portrait */}
+          <InstructorProfileHero
+            instructor={instructor}
+            courseCount={courses.length}
+          />
+
+          {/* Courses Taught Section */}
+          <InstructorCoursesList
+            courses={courses}
+            instructorName={instructor.name}
+          />
         </div>
 
-        {/* Profile Intro & Portrait */}
-        <InstructorProfileHero
-          instructor={instructor}
-          courseCount={courses.length}
-        />
-
-        {/* Courses Taught Section */}
-        <InstructorCoursesList
-          courses={courses}
-          instructorName={instructor.name}
-        />
-      </div>
-
-      {/* Shared Footer */}
-      <Footer />
-    </main>
+        {/* Shared Footer */}
+        <Footer />
+      </main>
+    </>
   );
 }

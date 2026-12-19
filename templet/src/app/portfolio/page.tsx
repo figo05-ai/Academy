@@ -1,14 +1,23 @@
 import fs from "fs";
 import path from "path";
 import type { Metadata } from "next";
+import { createPageMetadata } from "@/lib/seo";
 import PortfolioClient from "@/components/portfolio/PortfolioClient";
 import type { PortfolioImageItem } from "@/components/portfolio/PortfolioLightbox";
 
-export const metadata: Metadata = {
-  title: "سابقة أعمالنا | Landscape Technical Office",
+export const metadata: Metadata = createPageMetadata({
+  title: "سابقة أعمالنا",
   description:
-    "اكتشف مجموعة من أعمالنا في تصميم اللآندسكيب وشبكات الري - Landscape Technical Office",
-};
+    "اكتشف سابقة أعمال المكتب الفني لأعمال اللآندسكيب (Landscape Technical Office) في تصميم اللآندسكيب وشبكات الري وتصميم المساحات الخارجية.",
+  path: "/portfolio",
+  keywords: [
+    "سابقة أعمال المكتب الفني",
+    "Landscape Technical Office Portfolio",
+    "تصميم اللآندسكيب",
+    "تصميم شبكات الري",
+    "Landscape Design Projects",
+  ],
+});
 
 const SUPPORTED_EXTENSIONS = new Set([".webp", ".png", ".jpg", ".jpeg", ".avif", ".gif"]);
 

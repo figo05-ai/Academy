@@ -28,7 +28,33 @@ const nextConfig: NextConfig = {
     if (process.env.NODE_ENV === "production") {
       headers.push({ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" });
     }
-    return [{ source: "/:path*", headers }];
+    const privateNoIndexPaths = [
+      "/admin/:path*",
+      "/user/:path*",
+      "/api/:path*",
+      "/signin",
+      "/signup",
+      "/forgot-password",
+      "/invitation/:path*",
+      "/certificates/claim",
+      "/autocad/authorize",
+      "/autocad/approved",
+      "/autocad/download",
+      "/sketchup/authorize",
+      "/sketchup/approved",
+      "/sketchup/download",
+      "/maxtree/download",
+      "/tools/:slug/authorize",
+      "/tools/:slug/activation",
+      "/tools/:slug/authorized",
+    ];
+    return [
+      { source: "/:path*", headers },
+      ...privateNoIndexPaths.map((source) => ({
+        source,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }],
+      })),
+    ];
   },
   async rewrites() {
     const backendUrl = process.env.BACKEND_INTERNAL_URL || "http://127.0.0.1:8000";

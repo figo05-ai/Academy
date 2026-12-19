@@ -114,7 +114,7 @@ export default function AboutContact() {
                 <a
                   href={contact.facebookUrl}
                   target="_blank"
-                  rel="noopener noreferrer"
+                  rel="me noopener noreferrer"
                   className="about-contact-link fw-bold"
                 >
                   المكتب الفني على فيسبوك

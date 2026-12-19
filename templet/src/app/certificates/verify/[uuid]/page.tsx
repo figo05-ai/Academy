@@ -17,8 +17,10 @@ interface CertificateVerifyData {
 }
 
 export const metadata: Metadata = {
-  title: "التحقق من صحة الشهادة — المكتب الفني لأعمال اللآندسكيب",
-  description: "بوابة التحقق الرسمية من صحة واعتماد شهادات التخرج والتدريب الصادرة من أكاديمية المكتب الفني.",
+  title: "التحقق من صحة الشهادة",
+  description:
+    "بوابة التحقق الرسمية من صحة واعتماد شهادات التخرج والتدريب الصادرة من المكتب الفني لأعمال اللآندسكيب.",
+  robots: { index: false, follow: true },
 };
 
 async function getCertificate(uuid: string): Promise<CertificateVerifyData | null> {

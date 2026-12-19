@@ -8,6 +8,12 @@ export interface SocialChannel {
   ariaLabel: string;
 }
 
+export function socialLinkRel(channel: SocialChannel): string {
+  return channel.category === "chat"
+    ? "noopener noreferrer"
+    : "me noopener noreferrer";
+}
+
 export const ACADEMY_SOCIAL_LINKS: SocialChannel[] = [
   {
     id: "facebook-page",

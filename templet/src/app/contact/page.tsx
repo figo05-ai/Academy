@@ -5,7 +5,7 @@ import Footer from "@/components/Footer";
 import Breadcrumb from "@/components/Breadcrumb";
 import { useRef, useState, FormEvent } from "react";
 import { footerCompanyInfo } from "@/data/footer";
-import { ACADEMY_SOCIAL_LINKS } from "@/data/social";
+import { ACADEMY_SOCIAL_LINKS, socialLinkRel } from "@/data/social";
 
 const CONTACT_ENDPOINT = "/api/contact";
 
@@ -183,7 +183,7 @@ export default function ContactPage() {
                         key={item.id}
                         href={item.url}
                         target="_blank"
-                        rel="noopener noreferrer"
+                        rel={socialLinkRel(item)}
                         className="btn btn-sm d-inline-flex align-items-center gap-2 rounded-pill px-3 py-2"
                         style={{
                           border: "1px solid rgba(31, 94, 72, 0.25)",

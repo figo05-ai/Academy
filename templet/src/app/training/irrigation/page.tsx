@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { createPageMetadata } from "@/lib/seo";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import PathwayHero from "@/components/training/PathwayHero";
@@ -8,11 +9,20 @@ import TrainingCta from "@/components/training/TrainingCta";
 import TraineeWorkShowcase from "@/components/training/TraineeWorkShowcase";
 import { traineeWorkByProgram, traineeWorkGalleries } from "@/data/traineeWork";
 
-export const metadata: Metadata = {
-  title: "مسارات تصميم شبكات الري | المكتب الفني لأعمال اللآندسكيب",
+export const metadata: Metadata = createPageMetadata({
+  title: "مسارات تصميم شبكات الري",
   description:
     "دبلومة تصميم شبكات الري مع م. خضر شعراوي: الأساسيات والاحترافية، الحسابات الهيدروليكية، محطات الرفع وأنظمة التحكم.",
-};
+  path: "/training/irrigation",
+  keywords: [
+    "دورات تصميم شبكات الري",
+    "Irrigation Design Courses",
+    "RainCAD",
+    "WaterGEMS",
+    "م. خضر شعراوي",
+    "Eng. Khedr Shaarawy",
+  ],
+});
 
 export default function IrrigationPathwayPage() {
   return (

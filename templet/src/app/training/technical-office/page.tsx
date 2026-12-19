@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { createPageMetadata } from "@/lib/seo";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import PathwayHero from "@/components/training/PathwayHero";
@@ -9,11 +10,20 @@ import TrainingCta from "@/components/training/TrainingCta";
 import TraineeWorkShowcase from "@/components/training/TraineeWorkShowcase";
 import { traineeWorkByProgram, traineeWorkGalleries } from "@/data/traineeWork";
 
-export const metadata: Metadata = {
-  title: "دبلومة المكتب الفني الشاملة (TOD) | المكتب الفني لأعمال اللآندسكيب",
+export const metadata: Metadata = createPageMetadata({
+  title: "دبلومة المكتب الفني الشاملة (TOD)",
   description:
-    "دبلومة المكتب الفني الشاملة مع م. إسلام الشاعر: ثمانية محاور في الأوتوكاد، المخططات التنفيذية، الحصر، المقايسات، المناقصات والعقود.",
-};
+    "دبلومة المكتب الفني الشاملة (TOD) مع م. إسلام الشاعر: ثمانية محاور عملية في الأوتوكاد، المخططات التنفيذية، الحصر، المقايسات، المناقصات والعقود.",
+  path: "/training/technical-office",
+  keywords: [
+    "دبلومة المكتب الفني الشاملة",
+    "Technical Office Diploma",
+    "TOD",
+    "م. إسلام الشاعر",
+    "Eng. Eslam Elshaer",
+    "المكتب الفني",
+  ],
+});
 
 export default function TechnicalOfficePathwayPage() {
   return (

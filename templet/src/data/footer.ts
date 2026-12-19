@@ -9,10 +9,10 @@ export interface FooterNavGroup {
   links: FooterLink[];
 }
 
-import { ACADEMY_SOCIAL_LINKS, SocialChannel } from "./social";
+import { ACADEMY_SOCIAL_LINKS, SocialChannel, socialLinkRel } from "./social";
 
 export type { SocialChannel };
-export { ACADEMY_SOCIAL_LINKS };
+export { ACADEMY_SOCIAL_LINKS, socialLinkRel };
 
 export const footerCompanyInfo = {
   name: "المكتب الفني لأعمال اللآندسكيب",

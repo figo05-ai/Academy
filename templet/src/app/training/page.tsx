@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { createPageMetadata } from "@/lib/seo";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import TrainingHero from "@/components/training/TrainingHero";
@@ -14,11 +15,20 @@ import ReviewsSection from "@/components/training/ReviewsSection";
 import TrainingCta from "@/components/training/TrainingCta";
 import TrainingHashScroll from "@/components/training/TrainingHashScroll";
 
-export const metadata: Metadata = {
-  title: "برامج التدريب والتطوير المهني — المكتب الفني لأعمال اللآندسكيب",
+export const metadata: Metadata = createPageMetadata({
+  title: "برامج التدريب والتطوير المهني",
   description:
     "دبلومات وكورسات هندسية متخصصة في تصميم اللآندسكيب ثنائي وثلاثي الأبعاد، تصميم شبكات الري، ودبلومة المكتب الفني الشاملة (TOD) بالتطبيق العملي المباشر.",
-};
+  path: "/training",
+  keywords: [
+    "برامج التدريب الهندسي",
+    "دورات اللآندسكيب",
+    "دورات شبكات الري",
+    "دبلومة المكتب الفني الشاملة",
+    "TOD",
+    "Landscape Training",
+  ],
+});
 
 export default function TrainingPage() {
   return (

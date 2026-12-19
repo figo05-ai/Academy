@@ -1,5 +1,18 @@
 import type { Metadata } from "next";
 import { Lexend, Inter, Cairo } from "next/font/google";
+import JsonLd from "@/components/seo/JsonLd";
+import { buildGlobalStructuredData } from "@/lib/structured-data";
+import {
+  SITE_DEFAULT_DESCRIPTION,
+  SITE_DEFAULT_TITLE,
+  SITE_LOGO_HEIGHT,
+  SITE_LOGO_PATH,
+  SITE_LOGO_WIDTH,
+  SITE_NAME_AR,
+  SITE_NAME_EN,
+  SITE_URL,
+  absoluteUrl,
+} from "@/lib/site";
 import "./globals.css";
 
 const lexend = Lexend({
@@ -24,9 +37,34 @@ const cairo = Cairo({
 });
 
 export const metadata: Metadata = {
-  title: "المكتب الفني لأعمال اللآندسكيب — المنصة التعليمية",
-  description:
-    "المنصة الرسمية للمكتب الفني لأعمال اللآندسكيب — دورات وبرامج هندسية احترافية في اللآندسكيب وشبكات الري.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: SITE_DEFAULT_TITLE,
+    template: `%s | ${SITE_NAME_AR}`,
+  },
+  description: SITE_DEFAULT_DESCRIPTION,
+  applicationName: SITE_NAME_AR,
+  keywords: [
+    SITE_NAME_AR,
+    SITE_NAME_EN,
+    "LTO",
+    "تصميم اللآندسكيب",
+    "شبكات الري",
+    "المكتب الفني",
+    "دورات هندسية",
+    "م. إسلام الشاعر",
+    "Eng. Eslam Elshaer",
+    "AutoCAD",
+    "SketchUp",
+    "3ds Max",
+  ],
+  authors: [
+    { name: SITE_NAME_AR, url: SITE_URL },
+    { name: "م. إسلام الشاعر", url: absoluteUrl("/instructors/eslam-elshaer") },
+  ],
+  creator: "م. إسلام الشاعر",
+  publisher: SITE_NAME_AR,
+  category: "education",
   icons: {
     icon: [
       { url: "/images/fav-icon.png", type: "image/png" },
@@ -35,7 +73,42 @@ export const metadata: Metadata = {
     shortcut: "/images/fav-icon.png",
     apple: "/images/fav-icon.png",
   },
+  openGraph: {
+    type: "website",
+    locale: "ar_EG",
+    siteName: SITE_NAME_AR,
+    url: SITE_URL,
+    title: SITE_DEFAULT_TITLE,
+    description: SITE_DEFAULT_DESCRIPTION,
+    images: [
+      {
+        url: absoluteUrl(SITE_LOGO_PATH),
+        width: SITE_LOGO_WIDTH,
+        height: SITE_LOGO_HEIGHT,
+        alt: SITE_NAME_AR,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_DEFAULT_TITLE,
+    description: SITE_DEFAULT_DESCRIPTION,
+    images: [absoluteUrl(SITE_LOGO_PATH)],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
 };
+
+const globalStructuredData = buildGlobalStructuredData();
 
 import { AuthProvider } from "@/lib/auth-context";
 import { NotificationsProvider } from "@/lib/notifications-context";
@@ -58,6 +131,7 @@ export default function RootLayout({
         <link rel="stylesheet" href="/css/responsive.css" />
       </head>
       <body className={cairo.className}>
+        <JsonLd data={globalStructuredData} />
         <AuthProvider>
           <ToolsNavProvider>
             <NotificationsProvider>
