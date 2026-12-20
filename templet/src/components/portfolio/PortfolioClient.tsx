@@ -75,7 +75,7 @@ export default function PortfolioClient({
                   backgroundColor: "rgba(31, 94, 72, 0.08)",
                 }}
               >
-                LANDSCAPE TECHNICAL OFFICE — PORTFOLIO
+                LANDSCAPE TECHNICAL OFFICE — DESIGN
               </span>
 
               <h1
@@ -85,7 +85,7 @@ export default function PortfolioClient({
                   fontSize: "clamp(2rem, 4vw, 3rem)",
                 }}
               >
-                سابقة أعمالنا
+                التصميم
               </h1>
 
               <h2

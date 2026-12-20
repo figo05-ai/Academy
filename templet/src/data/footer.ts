@@ -54,7 +54,7 @@ export const footerNavGroups: FooterNavGroup[] = [
       { title: "خدمات التصميم", href: "/portfolio#services" },
       { title: "تصميم اللآندسكيب", href: "/portfolio#landscape" },
       { title: "تصميم شبكات الري", href: "/portfolio#irrigation" },
-      { title: "سابقة أعمالنا", href: "/portfolio" },
+      { title: "التصميم", href: "/portfolio" },
       { title: "الأدوات الهندسية", href: "/tools" },
     ],
   },

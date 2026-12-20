@@ -6,12 +6,12 @@ import PortfolioClient from "@/components/portfolio/PortfolioClient";
 import type { PortfolioImageItem } from "@/components/portfolio/PortfolioLightbox";
 
 export const metadata: Metadata = createPageMetadata({
-  title: "سابقة أعمالنا",
+  title: "التصميم",
   description:
-    "اكتشف سابقة أعمال المكتب الفني لأعمال اللآندسكيب (Landscape Technical Office) في تصميم اللآندسكيب وشبكات الري وتصميم المساحات الخارجية.",
+    "اكتشف أعمال التصميم للمكتب الفني لأعمال اللآندسكيب (Landscape Technical Office) في تصميم اللآندسكيب وشبكات الري وتصميم المساحات الخارجية.",
   path: "/portfolio",
   keywords: [
-    "سابقة أعمال المكتب الفني",
+    "أعمال التصميم للمكتب الفني",
     "Landscape Technical Office Portfolio",
     "تصميم اللآندسكيب",
     "تصميم شبكات الري",

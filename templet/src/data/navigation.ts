@@ -143,7 +143,7 @@ export const navigationItems: NavItem[] = [
   },
   {
     id: "design",
-    title: "سابقة أعمالنا",
+    title: "التصميم",
     href: "/portfolio",
     children: [
       {
