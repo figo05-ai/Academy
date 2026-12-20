@@ -37,16 +37,6 @@ class ToolsPublicController extends Controller
         return response()->json(['tool' => $this->detail($tool)])->header('Cache-Control', 'no-store');
     }
 
-    public function preview(string $slug): JsonResponse
-    {
-        $tool = Tool::query()->where('slug', $this->normalizeSlug($slug))->first();
-        abort_unless($tool, 404);
-        abort_unless($tool->status !== Tool::STATUS_ARCHIVED, 404);
-        $tool->load(['currentVersion', 'versions', 'specifications', 'features', 'installationSteps', 'faqs', 'media', 'contentSections', 'activationConfig']);
-
-        return response()->json(['tool' => $this->detail($tool), 'preview' => true])->header('Cache-Control', 'no-store');
-    }
-
     public function download(Request $request, string $slug, ToolVersion $version)
     {
         $tool = Tool::query()->publiclyVisible()->where('slug', $this->normalizeSlug($slug))->first();

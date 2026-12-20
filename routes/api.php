@@ -86,7 +86,6 @@ Route::get('/maktabat/download', [AutocadDownloadController::class, 'download'])
 
 // Dynamic Tools CMS public catalog, details and signed installer delivery
 Route::get('v1/tools', [\App\Http\Controllers\Api\V1\ToolsPublicController::class, 'index'])->name('api.v1.tools.index');
-Route::get('v1/tools/{slug}/preview', [\App\Http\Controllers\Api\V1\ToolsPublicController::class, 'preview'])->name('api.v1.tools.preview');
 Route::get('v1/tools/{slug}', [\App\Http\Controllers\Api\V1\ToolsPublicController::class, 'show'])->name('api.v1.tools.show');
 Route::get('v1/tools/{slug}/versions/{version}/download', [\App\Http\Controllers\Api\V1\ToolsPublicController::class, 'download'])->name('api.v1.tools.download');
 

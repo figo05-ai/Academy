@@ -143,6 +143,13 @@ class ToolsCmsTest extends TestCase
         $this->assertSame('draft', $tool->fresh()->status);
     }
 
+    public function test_draft_tool_preview_route_is_not_publicly_accessible(): void
+    {
+        $tool = $this->createTool($this->supervisor);
+
+        $this->getJson("/api/v1/tools/{$tool->slug}/preview")->assertNotFound();
+    }
+
     public function test_version_upload_calculates_hash_and_rejects_unsafe_file_types(): void
     {
         Storage::fake('local');
