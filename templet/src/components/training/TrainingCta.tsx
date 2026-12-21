@@ -24,7 +24,7 @@ export default function TrainingCta() {
             <p className="training-cta-desc mb-4 text-white-50">{cta.description}</p>
             <div className="training-cta-buttons d-flex flex-wrap justify-content-center gap-3">
               <a
-                href={`https://wa.me/201021481109?text=${encodeURIComponent(
+                href={`https://wa.me/201080537163?text=${encodeURIComponent(
                   "مرحباً المكتب الفني لأعمال اللآندسكيب، أود الاستفسار والتسجيل في برامج التدريب"
                 )}`}
                 target="_blank"

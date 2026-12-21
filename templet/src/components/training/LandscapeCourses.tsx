@@ -130,7 +130,7 @@ export default function LandscapeCourses() {
 
               <div className="tod-cta-box d-flex flex-wrap align-items-center gap-3">
                 <a
-                  href={`https://wa.me/201021481109?text=${encodeURIComponent(
+                  href={`https://wa.me/201080537163?text=${encodeURIComponent(
                     "مرحباً المكتب الفني لأعمال اللآندسكيب، أود الاستفسار والتسجيل في برامج تصميم اللآندسكيب مع م. جورج ألكسندر وم. ميادة إبراهيم"
                   )}`}
                   target="_blank"
