@@ -20,6 +20,19 @@ const tabs: { id: Tab; label: string; icon: string }[] = [
   { id: "history", label: "السجل", icon: "fa-clock-rotate-left" },
 ];
 
+function normalizeToolErrors(raw: unknown): Record<string, string[]> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const normalized: Record<string, string[]> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const messages = (Array.isArray(value) ? value : [value])
+      .filter((item): item is string => typeof item === "string")
+      .map((item) => item.trim())
+      .filter(Boolean);
+    if (messages.length > 0) normalized[key] = messages;
+  }
+  return normalized;
+}
+
 export default function ToolEditor({ toolUuid }: { toolUuid?: string }) {
   const [tab, setTab] = useState<Tab>("basic");
   const [form, setForm] = useState<ToolEditorForm>({ ...emptyToolForm });
@@ -83,7 +96,7 @@ export default function ToolEditor({ toolUuid }: { toolUuid?: string }) {
     setSaving(false);
     if (!res.ok) {
       setError(res.message || "تعذر حفظ الأداة.");
-      setErrors(res.errors ?? {});
+      setErrors(normalizeToolErrors(res.errors ?? res.fieldErrors ?? {}));
       return;
     }
     setNotice("تم حفظ الأداة بنجاح."); setLogo(null); setCover(null);
@@ -112,7 +125,7 @@ export default function ToolEditor({ toolUuid }: { toolUuid?: string }) {
         <div className={styles.alertDanger}>
           <i className="fas fa-circle-xmark" />
           {Object.keys(errors).length > 0
-            ? <ul className={styles.errorList}>{Object.entries(errors).flatMap(([k, vals]) => vals.map((v) => <li key={`${k}-${v}`}>{v}</li>))}</ul>
+            ? <ul className={styles.errorList}>{Object.entries(errors).flatMap(([k, vals]) => (Array.isArray(vals) ? vals : [String(vals)]).map((v) => <li key={`${k}-${v}`}>{v}</li>))}</ul>
             : error}
         </div>
       )}
