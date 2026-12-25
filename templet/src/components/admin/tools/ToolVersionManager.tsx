@@ -54,7 +54,8 @@ function formatDuration(totalSeconds: number) {
 
 export default function ToolVersionManager({ toolUuid, versions, onChange }: { toolUuid: string; versions: VersionRow[]; onChange: () => Promise<void> | void }) {
   const feedback = useFeedback();
-  const [showForm, setShowForm] = useState(false);
+  const activeVersions = versions.filter((version) => version.status !== "archived");
+  const [showForm, setShowForm] = useState(activeVersions.length === 0);
   const [busy, setBusy] = useState(false);
   const [uploadPhase, setUploadPhase] = useState<"idle" | "uploading" | "processing">("idle");
   const [uploadProgress, setUploadProgress] = useState({ loaded: 0, total: 0, percent: 0 });
@@ -62,7 +63,6 @@ export default function ToolVersionManager({ toolUuid, versions, onChange }: { t
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState({ version_number: "", release_date: "", release_notes: "", supported_os: "", compatible_versions: "", architecture: "64-bit", installer_filename: "", status: "draft", is_current: false, is_download_available: true });
-  const visibleVersions = versions.filter((version) => version.status !== "archived");
 
   const upload = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -210,7 +210,7 @@ export default function ToolVersionManager({ toolUuid, versions, onChange }: { t
           <div className="d-flex gap-2"><button className="btn btn-success btn-sm" disabled={busy}>{busy ? (uploadPhase === "processing" ? "جارٍ المعالجة…" : "جارٍ الرفع…") : "رفع الإصدار"}</button><button type="button" className="btn btn-light btn-sm border" onClick={() => setShowForm(false)} disabled={busy}>إلغاء</button></div>
         </form>
       )}
-      {visibleVersions.length === 0 ? <EmptyState text="لا توجد إصدارات بعد." icon="fa-code-branch" /> : (
+      {activeVersions.length === 0 ? <EmptyState text="لا توجد إصدارات بعد." icon="fa-code-branch" /> : (
         <div className="table-responsive">
           <table className="table table-sm align-middle mb-0">
             <thead>
@@ -224,7 +224,7 @@ export default function ToolVersionManager({ toolUuid, versions, onChange }: { t
               </tr>
             </thead>
             <tbody>
-              {visibleVersions.map((v) => (
+              {activeVersions.map((v) => (
                 <tr key={v.uuid}>
                   <td className="small fw-bold text-nowrap" dir="ltr">
                     {v.version_number}

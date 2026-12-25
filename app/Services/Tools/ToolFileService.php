@@ -28,6 +28,28 @@ class ToolFileService
         return $path;
     }
 
+    public function storeMediaVideo(UploadedFile $file, Tool $tool): array
+    {
+        $extension = strtolower($file->getClientOriginalExtension() ?: $file->guessExtension() ?: 'bin');
+        abort_unless(in_array($extension, config('tools.media_video_extensions', []), true), 422, 'صيغة الفيديو غير مدعومة.');
+        abort_if($file->getSize() > config('tools.max_media_kb') * 1024, 422, 'حجم الفيديو يتجاوز الحد المسموح.');
+
+        $directory = "tools/" . ($tool->uuid ?: \Illuminate\Support\Str::uuid()) . "/media";
+        $name = Str::uuid() . '.' . $extension;
+        $path = $file->storeAs($directory, $name, config('tools.public_disk'));
+
+        if (! $path) {
+            throw new RuntimeException('Unable to store tool media.');
+        }
+
+        return [
+            'path' => $path,
+            'disk' => config('tools.public_disk'),
+            'mime_type' => $file->getMimeType(),
+            'size' => $file->getSize(),
+        ];
+    }
+
     public function storeInstaller(UploadedFile $file, Tool $tool, string $safeBaseName): array
     {
         $extension = strtolower($file->getClientOriginalExtension() ?: 'bin');

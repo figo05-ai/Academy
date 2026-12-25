@@ -233,6 +233,17 @@ class ToolsController extends Controller
             'installation_steps' => $tool->installationSteps->map(fn ($s) => $s->only(['title_ar', 'title_en', 'instructions_ar', 'instructions_en', 'image_path', 'video_path', 'video_url', 'display_order', 'is_visible']))->values(),
             'faqs' => $tool->faqs->map(fn ($f) => $f->only(['question_ar', 'question_en', 'answer_ar', 'answer_en', 'display_order', 'is_visible']))->values(),
             'content_sections' => $tool->contentSections->map(fn ($s) => $s->only(['section_key', 'title_ar', 'title_en', 'body_ar', 'body_en', 'icon', 'display_order', 'is_visible']))->values(),
+            'media' => $tool->media->map(fn ($m) => [
+                'uuid' => $m->uuid,
+                'type' => $m->type,
+                'title' => $m->title,
+                'url' => $m->url ?: $this->files->publicUrl($m->path),
+                'path' => $m->path,
+                'mime_type' => $m->mime_type,
+                'size' => $m->size,
+                'display_order' => $m->display_order,
+                'is_visible' => (bool) $m->is_visible,
+            ])->values(),
             'activation' => $tool->activationConfig?->only([
                 'activation_enabled', 'provider', 'max_devices', 'requires_admin_approval', 'supports_expiration',
                 'supports_renewal', 'supports_device_revocation', 'activation_requirements_ar', 'activation_requirements_en',

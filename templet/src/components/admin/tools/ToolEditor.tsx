@@ -2,10 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api";
 import { invalidateToolsNavCache } from "@/lib/tools-nav-context";
 import { emptyToolForm, formDataForTool, formFromTool, ToolEditorForm } from "@/lib/tools-admin";
 import { Field, SectionCard, Toggle } from "./ToolFormPrimitives";
+import ToolMediaManager, { type ToolMediaRow } from "./ToolMediaManager";
 import ToolVersionManager from "./ToolVersionManager";
 import styles from "./ToolEditor.module.css";
 
@@ -34,6 +36,7 @@ function normalizeToolErrors(raw: unknown): Record<string, string[]> {
 }
 
 export default function ToolEditor({ toolUuid }: { toolUuid?: string }) {
+  const router = useRouter();
   const [tab, setTab] = useState<Tab>("basic");
   const [form, setForm] = useState<ToolEditorForm>({ ...emptyToolForm });
   const [versions, setVersions] = useState<any[]>([]);
@@ -49,7 +52,7 @@ export default function ToolEditor({ toolUuid }: { toolUuid?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
-  const [media, setMedia] = useState<any[]>([]);
+  const [media, setMedia] = useState<ToolMediaRow[]>([]);
   const formRef = useRef<HTMLDivElement>(null);
 
   const load = async () => {
@@ -68,9 +71,33 @@ export default function ToolEditor({ toolUuid }: { toolUuid?: string }) {
     setLoading(false);
   };
 
-  useEffect(() => { load(); }, [toolUuid]);
+  useEffect(() => {
+    if (toolUuid) {
+      load();
+      return;
+    }
 
-  const selectedProvider = useMemo(() => providers.find((p) => p.key === form.activation.provider), [providers, form.activation.provider]);
+    let cancelled = false;
+    const loadProviders = async () => {
+      const res = await apiRequest<{ provider_catalog?: any[] }>("/v1/admin/tools?per_page=1");
+      if (!cancelled && res.ok) {
+        setProviders(res.data?.provider_catalog ?? []);
+      }
+    };
+    void loadProviders();
+    return () => {
+      cancelled = true;
+    };
+  }, [toolUuid]);
+
+  const providerOptions = useMemo(
+    () => (providers.length ? providers : [{ key: "none", label: "بدون تفعيل" }]),
+    [providers]
+  );
+  const selectedProvider = useMemo(
+    () => providerOptions.find((p) => p.key === form.activation.provider),
+    [providerOptions, form.activation.provider]
+  );
   const caps: string[] = selectedProvider?.capabilities ?? [];
 
   const uploadImage = async (kind: "logo" | "cover", file: File | null) => {
@@ -102,8 +129,11 @@ export default function ToolEditor({ toolUuid }: { toolUuid?: string }) {
     setNotice("تم حفظ الأداة بنجاح."); setLogo(null); setCover(null);
     // Keep the public navbar dropdown in sync with the published catalogue.
     invalidateToolsNavCache();
-    if (!toolUuid && res.data?.tool?.uuid) window.location.href = `/admin/academy/tools/${res.data.tool.uuid}`;
-    else await load();
+    if (!toolUuid && res.data?.tool?.uuid) {
+      router.push(`/admin/academy/tools/${res.data.tool.uuid}`);
+    } else {
+      await load();
+    }
   };
 
   const updateList = (key: keyof ToolEditorForm, index: number, patch: any) => {
@@ -133,6 +163,16 @@ export default function ToolEditor({ toolUuid }: { toolUuid?: string }) {
         <div className={styles.alertSuccess}>
           <i className="fas fa-circle-check" />
           {notice}
+        </div>
+      )}
+
+      {!toolUuid && (
+        <div className={styles.infoBox}>
+          <i className="fas fa-circle-info" />
+          <div>
+            <strong>خطوات إنشاء أداة جديدة:</strong> املأ البيانات الأساسية والمحتوى ثم اضغط «إنشاء الأداة».
+            بعد الحفظ ستنتقل تلقائياً لصفحة التحرير لإضافة الإصدارات والوسائط وإعدادات التفعيل.
+          </div>
         </div>
       )}
 
@@ -189,7 +229,7 @@ export default function ToolEditor({ toolUuid }: { toolUuid?: string }) {
               <div className="col-md-3"><Field label="لون الخلفية"><input className="form-control" dir="ltr" value={form.icon_bg} onChange={(e) => setForm({ ...form, icon_bg: e.target.value })} /></Field></div>
               <div className="col-md-3"><Field label="لون الأيقونة"><input className="form-control" dir="ltr" value={form.icon_color} onChange={(e) => setForm({ ...form, icon_color: e.target.value })} /></Field></div>
             </div>
-            {!toolUuid && <div className="alert alert-info small mb-0 mt-2">احفظ الأداة أولاً، ثم ارفع الشعار والغلاف مباشرة من نفس الحقول.</div>}
+            {!toolUuid && <div className="alert alert-info small mb-0 mt-2">اختر الشعار والغلاف الآن وسيتم رفعهما مع حفظ الأداة.</div>}
           </SectionCard>
 
           <SectionCard title="النشر والظهور وSEO" icon="fa-solid fa-eye">
@@ -275,7 +315,7 @@ export default function ToolEditor({ toolUuid }: { toolUuid?: string }) {
             هذه الإعدادات تحدد مزوّد التفعيل الفعلي. لا تُخزّن أسرار أو مفاتيح توقيع في هذه الحقول.
           </div>
           <div className="row g-2">
-            <div className="col-md-4"><Field label="مزوّد التفعيل"><select className="form-select" value={form.activation.provider} onChange={(e) => setForm({ ...form, activation: { ...form.activation, provider: e.target.value } })}>{providers.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}</select></Field></div>
+            <div className="col-md-4"><Field label="مزوّد التفعيل"><select className="form-select" value={form.activation.provider} onChange={(e) => setForm({ ...form, activation: { ...form.activation, provider: e.target.value } })}>{providerOptions.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}</select></Field></div>
             <div className="col-md-4"><Toggle checked={form.activation.activation_enabled} onChange={(v) => setForm({ ...form, activation: { ...form.activation, activation_enabled: v } })} label="التفعيل مفعّل" /></div>
             <div className="col-md-4"><Field label="الحد الأقصى للأجهزة"><input type="number" min={1} className="form-control" value={form.activation.max_devices} onChange={(e) => setForm({ ...form, activation: { ...form.activation, max_devices: e.target.value === "" ? "" : Number(e.target.value) } })} /></Field></div>
             <div className="col-md-4"><Toggle checked={form.activation.requires_admin_approval} onChange={(v) => setForm({ ...form, activation: { ...form.activation, requires_admin_approval: v } })} label="يتطلب موافقة إدارية" /></div>
@@ -293,18 +333,22 @@ export default function ToolEditor({ toolUuid }: { toolUuid?: string }) {
       )}
 
       {tab === "media" && toolUuid && (
-        <SectionCard title="مكتبة الوسائط" icon="fa-solid fa-images">
-          <p className={styles.hintText}>ارفع الصور من تبويب المعلومات الأساسية، وأضف روابط الفيديو لكل خطوة تثبيت.</p>
-          {media.length === 0 && (
-            <div className={styles.emptyMedia}>
-              <i className="fas fa-photo-film" />
-              <span>لا توجد وسائط إضافية بعد.</span>
-            </div>
-          )}
-        </SectionCard>
+        <ToolMediaManager toolUuid={toolUuid} media={media} onChange={load} />
+      )}
+      {tab === "media" && !toolUuid && (
+        <div className={styles.infoBox}>
+          <i className="fas fa-circle-info" />
+          احفظ الأداة أولاً، ثم أضف الصور والفيديوهات والروابط من هذه الصفحة بعد الانتقال التلقائي لتحرير الأداة.
+        </div>
       )}
 
-      {tab === "preview" && (
+      {tab === "preview" && !toolUuid && (
+        <div className={styles.infoBox}>
+          <i className="fas fa-circle-info" />
+          احفظ الأداة أولاً لتتمكن من معاينتها وإدارة تفعيلها.
+        </div>
+      )}
+      {tab === "preview" && toolUuid && (
         <SectionCard title="معاينة الصفحة العامة" icon="fa-solid fa-eye">
           <p className={styles.hintText}>افتح الصفحة العامة الفعلية للمحتوى المنشور أو المسودة.</p>
           <div className={styles.previewActions}>
@@ -323,7 +367,13 @@ export default function ToolEditor({ toolUuid }: { toolUuid?: string }) {
         </SectionCard>
       )}
 
-      {tab === "history" && (
+      {tab === "history" && !toolUuid && (
+        <div className={styles.infoBox}>
+          <i className="fas fa-circle-info" />
+          سيظهر سجل التغييرات بعد إنشاء الأداة وحفظ أول تعديل عليها.
+        </div>
+      )}
+      {tab === "history" && toolUuid && (
         <SectionCard title="سجل التغييرات" icon="fa-solid fa-clock-rotate-left">
           {history.length === 0 ? (
             <div className={styles.emptyMedia}>

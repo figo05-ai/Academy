@@ -121,6 +121,92 @@
 .emptyMedia i { font-size: 32px; opacity: .4; }
 .emptyMedia span { font-size: 13px; }
 
+/* ─── Media manager ───────────────────────────────────── */
+.mediaForm {
+    padding: 16px;
+    border: 1px solid var(--ed-border);
+    border-radius: 12px;
+    background: var(--ed-pale);
+    margin-bottom: 18px;
+}
+.mediaGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 14px;
+}
+.mediaCard {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid var(--ed-border);
+    border-radius: 12px;
+}
+.mediaThumb {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: #eef4f1;
+    color: var(--ed-muted);
+}
+.mediaThumb img,
+.mediaThumb video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.mediaThumb i { font-size: 30px; opacity: .55; }
+.mediaInfo {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 11px 13px 6px;
+    min-width: 0;
+}
+.mediaType {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    align-self: flex-start;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--ed-pale);
+    border: 1px solid var(--ed-border);
+    color: var(--ed-green);
+    font-size: 11px;
+    font-weight: 700;
+}
+.mediaInfo strong {
+    font-size: 13px;
+    color: var(--ed-forest);
+    overflow-wrap: anywhere;
+}
+.mediaUrl {
+    display: block;
+    color: var(--ed-muted);
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.mediaMeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    color: var(--ed-muted);
+    font-size: 11px;
+}
+.mediaActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 13px 13px;
+    margin-top: auto;
+}
+
 /* ─── Preview action buttons ──────────────────────────── */
 .previewActions { display: flex; flex-wrap: wrap; gap: 10px; }
 .previewBtn {

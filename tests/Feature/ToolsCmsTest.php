@@ -281,6 +281,44 @@ class ToolsCmsTest extends TestCase
         $this->assertTrue($this->student->fresh()->autocadLicense->is_active);
     }
 
+    public function test_tool_media_upload_link_and_admin_detail(): void
+    {
+        Storage::fake('public');
+        $tool = $this->createTool($this->supervisor);
+
+        $image = UploadedFile::fake()->create('screen.png', 120, 'image/png');
+        $this->actingAs($this->supervisor)->post("/api/v1/admin/tools/{$tool->uuid}/media", [
+            'type' => 'image',
+            'title' => 'واجهة الأداة',
+            'file' => $image,
+            'is_visible' => '1',
+            'display_order' => '0',
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        $video = UploadedFile::fake()->create('demo.mp4', 200, 'video/mp4');
+        $this->actingAs($this->supervisor)->post("/api/v1/admin/tools/{$tool->uuid}/media", [
+            'type' => 'video',
+            'title' => 'فيديو الشرح',
+            'file' => $video,
+            'is_visible' => '1',
+            'display_order' => '1',
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        $this->actingAs($this->supervisor)->postJson("/api/v1/admin/tools/{$tool->uuid}/media", [
+            'type' => 'link',
+            'title' => 'رابط خارجي',
+            'url' => 'https://example.com/tool-guide',
+            'is_visible' => '1',
+            'display_order' => '2',
+        ])->assertCreated();
+
+        $response = $this->actingAs($this->supervisor)->getJson("/api/v1/admin/tools/{$tool->uuid}");
+        $response->assertOk()->assertJsonCount(3, 'tool.media');
+        $this->assertSame('image', $response->json('tool.media.0.type'));
+        $this->assertSame('video', $response->json('tool.media.1.type'));
+        $this->assertSame('https://example.com/tool-guide', $response->json('tool.media.2.url'));
+    }
+
     public function test_legacy_importer_is_idempotent_and_preserves_existing_slugs(): void
     {
         $first = app(LegacyToolImporter::class)->import();
